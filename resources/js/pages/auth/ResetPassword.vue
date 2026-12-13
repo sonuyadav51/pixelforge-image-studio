@@ -3,6 +3,7 @@ import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import PasswordRequirements from '@/components/PasswordRequirements.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +24,8 @@ const props = defineProps<{
 }>();
 
 const inputEmail = ref(props.email);
+
+const newPassword = ref('');
 </script>
 
 <template>
@@ -53,6 +56,9 @@ const inputEmail = ref(props.email);
                 <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"
+                    @input="
+                        newPassword = ($event.target as HTMLInputElement).value
+                    "
                     name="password"
                     autocomplete="new-password"
                     class="mt-1 block w-full"
@@ -61,6 +67,7 @@ const inputEmail = ref(props.email);
                     :passwordrules="passwordRules"
                 />
                 <InputError :message="errors.password" />
+                <PasswordRequirements :value="newPassword" />
             </div>
 
             <div class="grid gap-2">

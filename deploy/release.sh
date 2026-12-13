@@ -47,7 +47,7 @@ restart
 
 log "Health check"
 for attempt in $(seq 1 15); do
-    if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL"; then
+    if curl -fsS -o /dev/null --max-time 5 -H "Host: promptedit.sonuyadav.in" "$HEALTH_URL"; then
         log "Healthy"
         break
     fi

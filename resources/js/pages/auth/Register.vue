@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { Form, Head } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import PasswordRequirements from '@/components/PasswordRequirements.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +22,8 @@ defineOptions({
         description: 'Enter your details below to create your account',
     },
 });
+
+const newPassword = ref('');
 </script>
 
 <template>
@@ -65,6 +69,9 @@ defineOptions({
                 <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"
+                    @input="
+                        newPassword = ($event.target as HTMLInputElement).value
+                    "
                     required
                     :tabindex="3"
                     autocomplete="new-password"
@@ -73,6 +80,7 @@ defineOptions({
                     :passwordrules="passwordRules"
                 />
                 <InputError :message="errors.password" />
+                <PasswordRequirements :value="newPassword" />
             </div>
 
             <div class="grid gap-2">

@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { Wallet } from '@lucide/vue';
 import { ref } from 'vue';
 import Amount from '@/components/pixelforge/Amount.vue';
+import InputError from '@/components/InputError.vue';
 import ChoiceCards from '@/components/pixelforge/ChoiceCards.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -75,6 +76,7 @@ function buy(): void {
                     }))
                 "
             />
+            <InputError :message="page.props.errors?.dollars" />
 
             <DialogFooter>
                 <Button variant="outline" @click="open = false">Cancel</Button>

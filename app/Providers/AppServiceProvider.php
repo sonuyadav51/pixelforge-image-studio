@@ -5,9 +5,12 @@ namespace App\Providers;
 use App\Models\User;
 use App\Pricing\Markup;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -27,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureRateLimits();
 
         Gate::define('view-admin-report', fn (User $user): bool => $user->is_admin);
     }
@@ -42,14 +46,41 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : null,
-        );
+        // The same strong policy everywhere: 12 to 128 characters with upper and lower case
+        // letters, a number and a symbol. In production also refuse passwords found in known
+        // data breaches (Have I Been Pwned, k-anonymity: only a hash prefix leaves the server).
+        Password::defaults(function (): Password {
+            $rule = Password::min(12)->max(128)->mixedCase()->letters()->numbers()->symbols();
+
+            return app()->isProduction() ? $rule->uncompromised() : $rule;
+        });
+    }
+
+    /**
+     * Named rate limiters. Keyed by user when signed in (fair per account), by IP otherwise.
+     */
+    protected function configureRateLimits(): void
+    {
+        $byUserOrIp = fn (Request $request): string => (string) ($request->user()->id ?? $request->ip());
+
+        // Every web request: generous, so History polling (every 3 s) never hits it.
+        RateLimiter::for('web', fn (Request $request) => Limit::perMinute(240)->by($byUserOrIp($request)));
+
+        // Creating a generation costs real provider quota.
+        RateLimiter::for('generate', fn (Request $request) => [
+            Limit::perMinute(10)->by($byUserOrIp($request)),
+            Limit::perHour(60)->by($byUserOrIp($request)),
+        ]);
+
+        // The live estimate is called as the user types (debounced).
+        RateLimiter::for('estimate', fn (Request $request) => Limit::perMinute(120)->by($byUserOrIp($request)));
+
+        // "Check now" calls Pixelforge (60 requests per minute for the whole account).
+        RateLimiter::for('refresh', fn (Request $request) => Limit::perMinute(20)->by($byUserOrIp($request)));
+
+        RateLimiter::for('credits', fn (Request $request) => Limit::perMinute(5)->by($byUserOrIp($request)));
+
+        // Pixelforge retries and duplicates on purpose; the signature check runs first and is cheap.
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(600)->by((string) $request->ip()));
     }
 }

@@ -33,6 +33,8 @@ final readonly class CreateGeneration
      */
     public function handle(User $user, string $prompt, string $size, string $quality, array $referenceImages = []): Generation
     {
+        $this->ensureUnderDailyLimit($user);
+
         // Priced on the server, from the live price list. Never trust a price from the browser.
         $estimate = $this->estimator->estimate($prompt, $size, $quality, count($referenceImages), $this->pixelforge->pricing());
 
@@ -61,5 +63,22 @@ final readonly class CreateGeneration
         SubmitGeneration::dispatch($generation);
 
         return $generation;
+    }
+
+    /**
+     * A per-user cap per UTC day, so one account cannot use up the shared Pixelforge quota.
+     *
+     * @throws ValidationException
+     */
+    private function ensureUnderDailyLimit(User $user): void
+    {
+        $limit = (int) config('pixelforge.user_daily_limit');
+        $today = $user->generations()->where('created_at', '>=', now('UTC')->startOfDay())->count();
+
+        if ($today >= $limit) {
+            throw ValidationException::withMessages([
+                'daily_limit' => "You have reached today's limit of {$limit} images. Nothing was charged. The limit resets at midnight UTC.",
+            ]);
+        }
     }
 }

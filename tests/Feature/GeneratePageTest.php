@@ -126,8 +126,8 @@ it('gives new users welcome credit', function () {
     $this->post('/register', [
         'name' => 'New Person',
         'email' => 'asksonuaa+welcome@gmail.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Str0ng!Passw0rd',
+        'password_confirmation' => 'Str0ng!Passw0rd',
     ]);
 
     expect(app(Ledger::class)->balance(User::sole()))->toBe(2_000_000_000);

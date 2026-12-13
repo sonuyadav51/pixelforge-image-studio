@@ -90,6 +90,14 @@ workers. Every push to `main` runs the full CI and then deploys with GitHub Acti
 migrate, switch the `current` symlink atomically, restart only this app, health check, and roll back by
 itself if the check fails. Details, diagrams and the server config files: [DEPLOY.md](DEPLOY.md) and `deploy/`.
 
+## Security
+
+Production-level basics are in place: a strong password policy (12+ characters, mixed case, number, symbol,
+breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
+every app endpoint, per-user daily caps that protect the shared Pixelforge quota, security headers,
+trusted host and proxy settings, encrypted sessions, dependency audits in CI, nightly verified backups and an
+uptime monitor. The full table is in [DEPLOY.md](DEPLOY.md#security-and-abuse-protection).
+
 ## Decisions
 
 **Money is an integer number of nanodollars** (1 USD = 1,000,000,000) in `bigint` columns. Pixelforge
