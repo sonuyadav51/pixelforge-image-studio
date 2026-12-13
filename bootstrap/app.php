@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SecurityHeaders;
 use App\Pixelforge\PixelforgeError;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,11 +25,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // In production the server's main Caddy terminates TLS and proxies to this app on localhost.
         $middleware->trustProxies(at: '127.0.0.1');
+        // Outside local and tests, only answer for the APP_URL host (no Host header injection
+        // in password reset links or redirects).
+        $middleware->trustHosts();
 
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            SecurityHeaders::class,
+            'throttle:web',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

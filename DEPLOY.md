@@ -99,6 +99,33 @@ don't rename or drop in the same release).
 Laravel trusts `X-Forwarded-*` only from `127.0.0.1` (the local Caddy), so URLs and secure cookies are correct
 behind the proxy.
 
+## Security and abuse protection
+
+| Layer | What is in place |
+|---|---|
+| Passwords | 12 to 128 characters, upper and lower case, a number and a symbol, and in production not found in known breaches (Have I Been Pwned, k-anonymity). A live checklist on sign up, reset and change password. Two-factor authentication and passkeys available in Settings |
+| Login | 5 attempts per minute per email and IP, then locked out (Fortify) |
+| Sign up and password reset | 5 sign ups and 5 reset emails per hour per IP (`ThrottleAuthForms`) |
+| App endpoints | Per user: 10 generations per minute and 60 per hour, 120 estimates per minute, 20 "Check now" per minute, 5 credit purchases per minute; 240 requests per minute overall; webhooks 600 per minute per IP |
+| Provider quota | Pixelforge allows 500 generations per day for the whole account, so each user may create 30 per UTC day and fake credit balances are capped at $50 |
+| Webhooks | HMAC-SHA256 over the raw body, constant-time compare, 5 minute replay window, outside the session and CSRF stack |
+| Headers | HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, CSP `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'` |
+| Hosts and proxies | Only the `APP_URL` host is accepted (no Host header injection in reset links); `X-Forwarded-*` trusted from 127.0.0.1 only |
+| Sessions | Encrypted, `Secure` and `HttpOnly` cookies, stored in the database, CSRF on every form |
+| Secrets | Only in `shared/.env` (mode 600) and GitHub encrypted secrets; never in git or logs; the access log drops auth and cookie headers |
+| Dependencies | `composer audit` and `npm audit` in CI on every pull request and deploy; Dependabot for updates |
+| Server | Own user and process, `MemoryMax`, `NoNewPrivileges`, `ProtectSystem`, sudo limited to restarting its own services, SSH keys only, firewall open on 22, 80 and 443 only |
+
+## Backups and monitoring
+
+- **Backups**: `deploy/server/backup.sh` runs nightly at 02:15 UTC (`pg_dump` custom format), checks the dump is
+  readable with `pg_restore --list`, keeps 14 days. Restore: `pg_restore --clean -d promptedit <file>`.
+- **Uptime**: `.github/workflows/uptime.yml` checks `/up`, the login page and the TLS certificate (at least 14 days
+  left) every 30 minutes; GitHub emails on failure.
+- **Self-healing**: systemd restarts the app server if it crashes, Supervisor restarts the workers, a failed deploy
+  rolls back by itself.
+- **Logs**: Laravel daily logs (14 days), Caddy JSON access log (rotated), `journalctl -u promptedit`.
+
 ## Operating it
 
 | Task | Command (on the server) |

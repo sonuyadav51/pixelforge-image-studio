@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { Form, Head } from '@inertiajs/vue3';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import PasswordRequirements from '@/components/PasswordRequirements.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
@@ -30,6 +32,8 @@ defineOptions({
         ],
     },
 });
+
+const newPassword = ref('');
 </script>
 
 <template>
@@ -74,6 +78,9 @@ defineOptions({
                 <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
+                    @input="
+                        newPassword = ($event.target as HTMLInputElement).value
+                    "
                     name="password"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
@@ -81,6 +88,7 @@ defineOptions({
                     :passwordrules="props.passwordRules"
                 />
                 <InputError :message="errors.password" />
+                <PasswordRequirements :value="newPassword" />
             </div>
 
             <div class="grid gap-2">

@@ -452,6 +452,11 @@ const canSubmit = computed(
                             (form.errors as Record<string, string>).balance
                         "
                     />
+                    <InputError
+                        :message="
+                            (form.errors as Record<string, string>).daily_limit
+                        "
+                    />
                 </div>
                 <Button type="submit" size="lg" :disabled="!canSubmit">
                     <Spinner v-if="form.processing" />

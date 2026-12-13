@@ -39,5 +39,8 @@ sudo visudo -cf /etc/sudoers.d/promptedit
 # 7. Web: append deploy/server/Caddyfile.site to /etc/caddy/Caddyfile, then
 #    sudo frankenphp validate --config /etc/caddy/Caddyfile && sudo systemctl reload frankenphp
 
-# 8. DNS: Cloudflare, zone sonuyadav.in, A record "promptedit" -> server IPv4, DNS only (grey cloud),
+# 8. Nightly backups: ~/.pgpass (mode 600) for the promptedit role, then the user's crontab:
+#    15 2 * * * /var/www/promptedit/current/deploy/server/backup.sh >> /var/www/promptedit/shared/storage/logs/backup.log 2>&1
+
+# 9. DNS: Cloudflare, zone sonuyadav.in, A record "promptedit" -> server IPv4, DNS only (grey cloud),
 #    so Caddy can complete the Let's Encrypt HTTP challenge itself.
