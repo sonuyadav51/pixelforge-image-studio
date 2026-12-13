@@ -27,9 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // In production the server's main Caddy terminates TLS and proxies to this app on localhost.
         $middleware->trustProxies(at: '127.0.0.1');
-        // Outside local and tests, only answer for the APP_URL host (no Host header injection
-        // in password reset links or redirects).
-        $middleware->trustHosts();
+        // Outside local and tests, only answer for the exact APP_URL host, no subdomains (no Host
+        // header injection in password reset links or redirects).
+        $middleware->trustHosts(subdomains: false);
 
         // A request id on every request, log line and queued job.
         $middleware->prepend(AssignRequestId::class);

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
 /**
@@ -44,13 +45,17 @@ class StoreGenerationImage implements ShouldQueue
             return;
         }
 
-        $response = Http::timeout(30)->connectTimeout(5)->get($generation->image_url);
+        // No redirects (they could lead off the Pixelforge host) and a streamed body we stop reading
+        // at the size limit, so a huge response cannot fill memory.
+        $response = Http::timeout(30)->connectTimeout(5)
+            ->withOptions(['allow_redirects' => false, 'stream' => true])
+            ->get($generation->image_url);
 
         if (! $response->successful()) {
             throw new RuntimeException("Image download failed with HTTP {$response->status()}");
         }
 
-        $body = $response->body();
+        $body = self::readAtMost($response->toPsrResponse()->getBody(), self::MAX_BYTES + 1);
         if (strlen($body) > self::MAX_BYTES || ! str_starts_with($body, "\x89PNG\r\n\x1a\n")) {
             PixelforgeLog::warning('image.rejected', ['generation' => $generation->uuid, 'bytes' => strlen($body)]);
 
@@ -62,6 +67,16 @@ class StoreGenerationImage implements ShouldQueue
         $generation->forceFill(['image_path' => $path])->save();
 
         PixelforgeLog::info('image.stored', ['generation' => $generation->uuid, 'bytes' => strlen($body)]);
+    }
+
+    private static function readAtMost(StreamInterface $stream, int $limit): string
+    {
+        $body = '';
+        while (! $stream->eof() && strlen($body) < $limit) {
+            $body .= $stream->read(min(8192, $limit - strlen($body)));
+        }
+
+        return $body;
     }
 
     public static function isPixelforgeUrl(string $url): bool

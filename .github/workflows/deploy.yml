@@ -1,7 +1,12 @@
 name: Deploy
 
-# Every push to main: run the full CI, then build a release and ship it to the server.
-# The server switches releases atomically and rolls back by itself if the health check fails.
+# Every push to main: run the full CI, build a release in a job that has no secrets, then ship it
+# from a separate job that only downloads the artifact and holds the SSH key. The server switches
+# releases atomically and rolls back by itself if anything fails; so does this workflow if the
+# public smoke test fails.
+#
+# Actions are pinned to commit SHAs (Dependabot keeps them current), so a moved tag cannot run
+# new code next to production secrets.
 
 on:
   push:
@@ -19,27 +24,22 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  deploy:
-    name: Deploy to promptedit.sonuyadav.in
+  build:
+    name: Build release
     needs: ci
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://promptedit.sonuyadav.in
-    env:
-      RELEASE_ID: ${{ github.run_number }}-${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -67,19 +67,41 @@ jobs:
               -czf "$RUNNER_TEMP/release.tgz" .
           ls -lh "$RUNNER_TEMP/release.tgz"
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.tgz
+          retention-days: 7
+
+  deploy:
+    name: Deploy to promptedit.sonuyadav.in
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://promptedit.sonuyadav.in
+    env:
+      RELEASE_ID: ${{ github.run_number }}-${{ github.sha }}
+    steps:
+      # No checkout, no package installs: only the built artifact and the key live in this job.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: ${{ runner.temp }}
+
       - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          cat >> ~/.ssh/config <<CONFIG
-          Host production
-            HostName ${{ secrets.DEPLOY_HOST }}
-            User ${{ secrets.DEPLOY_USER }}
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
-          CONFIG
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
 
       - name: Upload and unpack
         run: |
@@ -89,14 +111,22 @@ jobs:
             tar -xzf /tmp/promptedit-$RELEASE_ID.tgz -C /var/www/promptedit/releases/$RELEASE_ID
             rm /tmp/promptedit-$RELEASE_ID.tgz"
 
-      - name: Release (migrate, switch, restart, health check)
+      - name: Release (migrate, switch, restart, health check, roll back on any failure)
         run: ssh production "bash /var/www/promptedit/releases/$RELEASE_ID/deploy/release.sh $RELEASE_ID"
 
       - name: Smoke test over HTTPS
         run: |
           for i in 1 2 3 4 5; do
-            curl -fsS -o /dev/null --max-time 10 https://promptedit.sonuyadav.in/up && exit 0
+            curl -fsS -o /dev/null --max-time 10 https://promptedit.sonuyadav.in/health && exit 0
             sleep 3
           done
           echo "Public health check failed" >&2
           exit 1
+
+      - name: Roll back if the public check failed
+        if: failure()
+        run: ssh production "test -x /var/www/promptedit/current/deploy/rollback.sh && bash /var/www/promptedit/current/deploy/rollback.sh || true"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

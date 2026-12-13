@@ -19,7 +19,7 @@ Last updated: 2026-12-13
 - Claude Code setup: CLAUDE.md, hooks, skills, subagents, MCP, CI, Claude PR review (off until a key is added).
 - Deploy: release/rollback scripts, server configs in `deploy/server/`, GitHub Actions CD with automatic rollback.
 - Hardening: password policy, rate limits, usage caps, security headers, trusted hosts, encrypted sessions,
-  dependency audits, nightly verified backups, uptime workflow.
+  dependency audits, nightly backups (format-checked), uptime workflow.
 - 135 tests, PHPStan level 7 clean.
 
 ## Next

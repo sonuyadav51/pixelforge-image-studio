@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  * (login, two-factor and passkeys already have limiters in FortifyServiceProvider).
  *
  *   sign up:               5 per hour per IP     (stops mass account creation for free credit)
- *   password reset email:  5 per hour per IP     (stops mail flooding and email probing)
+ *   password reset email:  5 per hour per IP     (stops mail flooding; the answer is the same for unknown emails)
  *   reset password submit: 10 per hour per IP
  */
 class ThrottleAuthForms

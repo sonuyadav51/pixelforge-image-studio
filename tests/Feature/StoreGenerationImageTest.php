@@ -111,3 +111,11 @@ it('deletes stored images with the account', function () {
 
     Storage::disk('local')->assertMissing('generations/z.png');
 });
+
+it('does not follow redirects away from Pixelforge', function () {
+    Http::fake([IMAGE_URL => Http::response('', 302, ['Location' => 'http://169.254.169.254/'])]);
+    $generation = succeededWithImage();
+
+    expect(fn () => (new StoreGenerationImage($generation))->handle())->toThrow(RuntimeException::class);
+    expect($generation->fresh()->image_path)->toBeNull();
+});
