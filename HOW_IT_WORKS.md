@@ -188,7 +188,7 @@ Layers of protection:
 3. It decodes and **re-encodes** the pixels with GD: EXIF and other metadata (GPS, camera, comments) are dropped,
    and anything hidden in the file (for example PHP code appended to a PNG) does not survive.
 4. Random file names (`reference-images/YYYY/MM/{uuid}.png`), fixed content type, `Content-Disposition: inline`,
-   long cache headers. The R2 key can only write to this bucket and only from the server's IP.
+   long cache headers. The R2 key can only write to this bucket and only from the server's IPv4 and IPv6 addresses.
 5. Each upload is recorded against its owner (`reference_uploads`). Using another user's uploaded URL in a
    generation is refused. 10 uploads a minute and 30 a day per user.
 6. Uploads never used in a generation are deleted after a day (`pixelforge:prune-uploads`); deleting an account

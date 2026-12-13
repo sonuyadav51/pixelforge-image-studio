@@ -127,7 +127,7 @@ behind the proxy.
 | Secrets | Only in `shared/.env` (mode 600) and GitHub encrypted secrets; never in git or logs; the access log drops auth and cookie headers |
 | Dependencies | `composer audit` and `npm audit` in CI on every pull request and deploy; Dependabot for Composer, npm and GitHub Actions; actions pinned to commit SHAs |
 | Server | Own user, database and processes; the web process (systemd) also has `MemoryMax`, `NoNewPrivileges`, `ProtectSystem` and `PrivateTmp` (the queue worker and scheduler run under Supervisor as the same unprivileged user, without those extra limits); sudo limited to restarting its own services; SSH keys only, deploy key restricted; firewall open on 22, 80 and 443 only |
-| Uploads | PNG, JPEG or WebP only (extension and detected type), 5 MB, 64 to 4,096 px, header checked before decoding, re-encoded with GD (metadata and hidden content removed), random names, owner-only use, 10 a minute and 30 a day per user, unused ones deleted after a day; stored in a dedicated R2 bucket whose token can only write to it and only from this server's IP |
+| Uploads | PNG, JPEG or WebP only (extension and detected type), 5 MB, 64 to 4,096 px, header checked before decoding, re-encoded with GD (metadata and hidden content removed), random names, owner-only use, 10 a minute and 30 a day per user, unused ones deleted after a day; stored in a dedicated R2 bucket whose token can only write to it and only from this server's IPv4 and IPv6 addresses |
 | Accounts | "Delete account" anonymises: personal data, passkeys, prompts and images go, money records stay (so reconciliation keeps matching) and the same email gets no second welcome credit |
 
 ## Uploaded images: Cloudflare R2
@@ -135,7 +135,7 @@ behind the proxy.
 Reference images users upload are stored in a dedicated R2 bucket, **`pixelforge-studio-uploads`**, and served
 from **`https://promptedit-uploads.sonuyadav.in`** (an R2 custom domain on the same Cloudflare zone, created with
 Wrangler). The app writes through the S3 API (`league/flysystem-aws-s3-v3`, disk `r2` in `config/filesystems.php`)
-with an R2 API token that has **Object Read & Write on this bucket only** and is **limited to the server's IP**.
+with an R2 API token that has **Object Read & Write on this bucket only** and is **limited to the server's IPv4 and IPv6 addresses** (the server sends outgoing traffic over IPv6, so both are listed).
 Settings in `shared/.env`: `REFERENCE_UPLOADS_DISK=r2`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`,
 `R2_BUCKET`, `R2_PUBLIC_URL`. How uploads are validated: `HOW_IT_WORKS.md` section 14.
 
