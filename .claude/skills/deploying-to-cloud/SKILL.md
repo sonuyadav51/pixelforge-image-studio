@@ -110,7 +110,7 @@ cloud auth -n
 
 With Homebrew, `brew install laravel/tap/cloud` installs it along with Node. Where nothing can be installed globally, run any command through npx: `npx -y @laravel/cloud-cli <command>`.
 
-`cloud auth` opens a browser for the user to sign in and prints nothing while it waits, for up to five minutes. Tell the user to finish signing in there. Where no browser is available, set `LARAVEL_CLOUD_TOKEN` in the environment — it overrides any saved token and writes nothing to disk. To save a token instead: `cloud auth:token --add --token=<token> -n`, or pipe it: `echo "$TOKEN" | cloud auth:token --add -n`.
+`cloud auth` opens a browser for the user to sign in and prints nothing while it waits, for up to five minutes. Tell the user to finish signing in there. Where no browser is available, set `LARAVEL_CLOUD_TOKEN` in the environment - it overrides any saved token and writes nothing to disk. To save a token instead: `cloud auth:token --add --token=<token> -n`, or pipe it: `echo "$TOKEN" | cloud auth:token --add -n`.
 
 ### Commands
 
@@ -126,7 +126,7 @@ Never hardcode command signatures. Always run `cloud <command> -h` to discover o
 
 ### CLI Flags
 
-Always add `-n` to every command — prevents the CLI from hanging.
+Always add `-n` to every command - prevents the CLI from hanging.
 
 Flag combos per operation:
 
@@ -151,7 +151,7 @@ Existing app? →
 cloud deploy {app_name} {environment} -n
 ```
 
-`deploy -n` waits until the deployment finishes. It prints a line of JSON each time the status changes, ends with how the deployment went, and exits non-zero if it failed. It needs the checkout to have a Git remote, even when the application and environment are named. In a repository that is not a Cloud application yet, it prints `{"status":"redirect","command":"ship"}` and exits non-zero — offer `ship` instead.
+`deploy -n` waits until the deployment finishes. It prints a line of JSON each time the status changes, ends with how the deployment went, and exits non-zero if it failed. It needs the checkout to have a Git remote, even when the application and environment are named. In a repository that is not a Cloud application yet, it prints `{"status":"redirect","command":"ship"}` and exits non-zero - offer `ship` instead.
 
 Watching a deployment started elsewhere (push-to-deploy, or `deploy --no-wait`)? → `cloud deploy:monitor {app_name} {environment} -n`. It waits up to `--timeout` seconds (default 300) for a deployment to be in progress, and exits non-zero if none is. Do not run it after a `deploy -n` that has already finished.
 
@@ -193,42 +193,42 @@ If a deployment fails, the last line of `deploy`'s output carries the failure re
 
 ### Subagent Delegation
 
-Delegate high-output operations to subagents (using the Task tool) to keep the main context window small. Only the summary comes back — verbose output stays in the subagent's context.
+Delegate high-output operations to subagents (using the Task tool) to keep the main context window small. Only the summary comes back - verbose output stays in the subagent's context.
 
 Delegate these to a subagent:
 
-- `cloud deploy -n` — it runs until the deployment finishes and prints every status change
-- `cloud deploy:monitor -n` — deployment logs can be very long
-- `cloud deployment:get --json -n` — full deployment details
-- `cloud deployment:logs --json -n` — every step's full build or deploy output
-- `cloud environment:logs {application} {environment} --json -n` — runtime logs, as `{"logs": [...], "cursor": ...}`; pass the cursor back with `--cursor` for older logs
-- `cloud <resource>:list --json -n` — listing many resources produces large JSON
-- `cloud command:run` — when output may be long
-- `cloud usage --detailed --json -n` — the payload includes every database, cache, bucket, websocket, and application
+- `cloud deploy -n` - it runs until the deployment finishes and prints every status change
+- `cloud deploy:monitor -n` - deployment logs can be very long
+- `cloud deployment:get --json -n` - full deployment details
+- `cloud deployment:logs --json -n` - every step's full build or deploy output
+- `cloud environment:logs {application} {environment} --json -n` - runtime logs, as `{"logs": [...], "cursor": ...}`; pass the cursor back with `--cursor` for older logs
+- `cloud <resource>:list --json -n` - listing many resources produces large JSON
+- `cloud command:run` - when output may be long
+- `cloud usage --detailed --json -n` - the payload includes every database, cache, bucket, websocket, and application
 - Fetching docs from https://cloud.laravel.com/docs/llms.txt via `WebFetch`
 
 Keep in the main context:
 
-- Short commands like `:create`, `:delete`, `:update` — output is small
-- `cloud deploy --no-wait -n` — when you need the deployment ID immediately
+- Short commands like `:create`, `:delete`, `:update` - output is small
+- `cloud deploy --no-wait -n` - when you need the deployment ID immediately
 - Any command where you need the result for the next step right away
 
 ### Rules
 
 Follow exact steps:
 
-- Flag selection — always use the documented combos above
-- Deploy sequence — let `deploy -n` run to completion and read how it ended; never assume a deployment succeeded
-- Billable provisioning — `ship -n` creates an application, a database cluster, and a WebSocket cluster when Laravel Reverb is installed; `new -n` creates an application and, for Laravel kits, a database cluster. Confirm with the user first. For a Laravel app that queues jobs, add `--queue=worker`, `--queue=managed` or `--queue=horizon` to create a queue too; without it, `ship` creates none and its summary's `suggestions` says how to add one. To give another stack WebSockets, create them with `websocket-cluster:create` and `websocket-application:create` and attach with `environment:update --websocket-application-id`. Cloud injects `PUSHER_*` variables for the Pusher SDKs.
-- Destructive commands — always confirm with the user first, show the command and wait for approval. This includes deleting applications, environments, databases, caches, buckets, domains, or secrets, and detaching Resend.
-- Error loop — diagnose, fix once, ask user if it fails again
+- Flag selection - always use the documented combos above
+- Deploy sequence - let `deploy -n` run to completion and read how it ended; never assume a deployment succeeded
+- Billable provisioning - `ship -n` creates an application, a database cluster, and a WebSocket cluster when Laravel Reverb is installed; `new -n` creates an application and, for Laravel kits, a database cluster. Confirm with the user first. For a Laravel app that queues jobs, add `--queue=worker`, `--queue=managed` or `--queue=horizon` to create a queue too; without it, `ship` creates none and its summary's `suggestions` says how to add one. To give another stack WebSockets, create them with `websocket-cluster:create` and `websocket-application:create` and attach with `environment:update --websocket-application-id`. Cloud injects `PUSHER_*` variables for the Pusher SDKs.
+- Destructive commands - always confirm with the user first, show the command and wait for approval. This includes deleting applications, environments, databases, caches, buckets, domains, or secrets, and detaching Resend.
+- Error loop - diagnose, fix once, ask user if it fails again
 
 Use your judgment:
 
-- Instance sizes, regions, cluster types — ask the user if not specified
-- Which resources to provision — based on what the user describes
-- Order of provisioning — no strict sequence required
-- How to present output — summarize, show raw, or extract fields based on context
+- Instance sizes, regions, cluster types - ask the user if not specified
+- Which resources to provision - based on what the user describes
+- Order of provisioning - no strict sequence required
+- How to present output - summarize, show raw, or extract fields based on context
 
 ### Secrets
 
@@ -281,10 +281,10 @@ Run PHP code directly in a Cloud environment. PHP applications only; use `comman
 cloud tinker {environment} --code='Your PHP code here' --timeout=60 -n
 ```
 
-- `--code` — PHP code to execute (required in non-interactive mode)
-- `--timeout` — max seconds to wait for output (default: 60)
+- `--code` - PHP code to execute (required in non-interactive mode)
+- `--timeout` - max seconds to wait for output (default: 60)
 
-The code must explicitly output results using `echo`, `dump`, or similar — expressions alone produce no output.
+The code must explicitly output results using `echo`, `dump`, or similar - expressions alone produce no output.
 
 Always pass `--code` and `-n` to avoid interactive prompts.
 
@@ -298,14 +298,14 @@ cloud command:run {environment} --cmd='your command here' -n
 
 Use the stack's own tooling: `php artisan …`, `bin/rails …`, `python manage.py …`, `npm run …`, or a Rust or Go binary by name.
 
-- `--cmd` — the command to run (required in non-interactive mode)
-- `--no-monitor` — skip real-time output streaming
-- `--copy-output` — copy output to clipboard
+- `--cmd` - the command to run (required in non-interactive mode)
+- `--no-monitor` - skip real-time output streaming
+- `--copy-output` - copy output to clipboard
 
 Review past commands:
 
-- `cloud command:list {environment} --json -n` — list command history
-- `cloud command:get {commandId} --json -n` — get details and output of a specific command
+- `cloud command:list {environment} --json -n` - list command history
+- `cloud command:get {commandId} --json -n` - get details and output of a specific command
 - When `outputTruncated` is true, `output` holds only the tail, or is null. Download the whole output from `outputUrl`, a JSON file with an `output` key. The link expires within minutes, so fetch it right away.
 
 ### Billing & Usage
@@ -316,10 +316,10 @@ View billing and usage for the current organization:
 cloud usage --json -n
 ```
 
-- `--period=current|previous|1|2|3` — billing period (default `current`; `1`/`2`/`3` are N periods back, max 3). Anything else errors out.
-- `--environment=<id>` — filter usage to a single environment
-- `--detailed` — include per-application, per-resource, and per-add-on breakdowns
-- `--json` — machine-readable output (always pair with `-n`)
+- `--period=current|previous|1|2|3` - billing period (default `current`; `1`/`2`/`3` are N periods back, max 3). Anything else errors out.
+- `--environment=<id>` - filter usage to a single environment
+- `--detailed` - include per-application, per-resource, and per-add-on breakdowns
+- `--json` - machine-readable output (always pair with `-n`)
 
 Common queries:
 
@@ -331,12 +331,12 @@ All amounts are in cents. Keys are camelCase at every level (e.g. `currentSpendC
 
 ### Config
 
-1. Environment: `LARAVEL_CLOUD_TOKEN` — an API token, taking precedence over any saved one (empty counts as unset)
-2. Global: `~/.config/cloud/config.json` — auth tokens and preferences
-3. Repo-local: `.cloud/config.json` — app and environment defaults (set by `cloud repo:config {application} -n`)
+1. Environment: `LARAVEL_CLOUD_TOKEN` - an API token, taking precedence over any saved one (empty counts as unset)
+2. Global: `~/.config/cloud/config.json` - auth tokens and preferences
+3. Repo-local: `.cloud/config.json` - app and environment defaults (set by `cloud repo:config {application} -n`)
 4. CLI arguments override both config files
 
-Pass the application to `repo:config` — without it the command has to ask, and under `-n` it fails when the organization has more than one application. Deploy commands don't need these defaults; pass the application and environment to them directly.
+Pass the application to `repo:config` - without it the command has to ask, and under `-n` it fails when the organization has more than one application. Deploy commands don't need these defaults; pass the application and environment to them directly.
 
 Multiple organizations means multiple stored API tokens. Every command reads `organization_id` from `.cloud/config.json` to pick one; if it isn't set, they fail. Set it with `cloud repo:config {application} --organization=<id|name|slug> -n`.
 
