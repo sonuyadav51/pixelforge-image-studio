@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Billing\Ledger;
 use App\Enums\GenerationStatus;
+use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
 use App\Pricing\CostCalculator;
 use App\Pricing\Markup;
@@ -118,6 +119,9 @@ final readonly class ApplyGenerationUpdate
         ]);
 
         $this->ledger->settle($generation, $charge);
+
+        // Keep our own copy of the image, once this transaction has committed.
+        StoreGenerationImage::dispatch($generation)->afterCommit();
 
         PixelforgeLog::info('generation.charged', [
             'generation' => $generation->uuid,

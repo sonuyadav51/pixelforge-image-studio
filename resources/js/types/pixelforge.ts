@@ -35,6 +35,8 @@ export type Generation = {
     retry_reason: string | null;
     next_retry_at: string | null;
     image_url: string | null;
+    download_url: string | null;
+    image_stored: boolean;
     image_expired: boolean;
     pixelforge_id: string | null;
     created_at: string;

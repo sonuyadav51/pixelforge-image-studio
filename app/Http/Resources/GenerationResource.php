@@ -41,7 +41,10 @@ class GenerationResource extends JsonResource
             'error_message' => $this->error_message,
             'retry_reason' => $this->retry_reason,
             'next_retry_at' => $this->next_retry_at?->toIso8601String(),
-            'image_url' => $this->imageHasExpired() ? null : $this->image_url,
+            // Always our own URL: it serves our stored copy, or redirects to Pixelforge while its link works.
+            'image_url' => $this->hasViewableImage() ? route('generations.image', $this->id) : null,
+            'download_url' => $this->hasViewableImage() ? route('generations.image', [$this->id, 'download' => 1]) : null,
+            'image_stored' => $this->image_path !== null,
             'image_expired' => $this->image_url !== null && $this->imageHasExpired(),
             'pixelforge_id' => $this->pixelforge_id,
             'created_at' => $this->created_at->toIso8601String(),

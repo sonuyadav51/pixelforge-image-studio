@@ -2,7 +2,7 @@
 import { Head, Link, usePoll } from '@inertiajs/vue3';
 import { ImagePlus } from '@lucide/vue';
 import { watch } from 'vue';
-import GenerationCard from '@/components/pixelforge/GenerationCard.vue';
+import GenerationGrid from '@/components/pixelforge/GenerationGrid.vue';
 import { Button } from '@/components/ui/button';
 import { generate, history } from '@/routes';
 import type { Generation } from '@/types';
@@ -66,13 +66,7 @@ watch(
             </Button>
         </div>
 
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <GenerationCard
-                v-for="generation in generations.data"
-                :key="generation.id"
-                :generation="generation"
-            />
-        </div>
+        <GenerationGrid v-else :generations="generations.data" />
 
         <nav
             v-if="generations.meta.last_page > 1"

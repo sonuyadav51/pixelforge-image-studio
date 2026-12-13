@@ -35,7 +35,7 @@ be removed completely with one script.
  |    releases/<run>-<sha>/   one folder per deploy, last 5 kept               |
  |    current -> releases/... atomic symlink switch                            |
  |    shared/.env             production secrets, mode 600, never in git       |
- |    shared/storage/         logs, cache, sessions (kept across releases)     |
+ |    shared/storage/         logs, cache, sessions, stored images (kept across releases)     |
  +-----------------------------------------------------------------------------+
                                    ^
                                    | Pixelforge webhooks: POST /webhooks/pixelforge (HMAC signed)

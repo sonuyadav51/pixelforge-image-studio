@@ -68,7 +68,7 @@ and Laravel Cloud guidance for the installed versions).
 
 ## How the work was done
 
-Each milestone was its own branch and pull request (Claude Code setup, money core, generations and
-webhooks, UI, docs and skills, deploy), so the history shows CI and review on every step. Claude Code wrote
+Each milestone was its own branch and pull request, so the history shows CI on every step. Claude Code wrote
 most of the code from a plan agreed up front; the decisions in the README (units, rounding, holds, state
-machine, retry policy) were agreed before coding, and every line was reviewed before merging.
+machine, retry policy) were made before coding. How everything was tested (automated, end to end with
+Playwright, and by hand) and reviewed is in [testing-and-review.md](testing-and-review.md).

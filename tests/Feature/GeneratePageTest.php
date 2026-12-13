@@ -56,7 +56,7 @@ it('creates a pending generation, holds the maximum and queues the submit', func
         'size' => '1024x1024',
         'quality' => 'low',
         'reference_images' => [],
-    ])->assertRedirect('/history');
+    ])->assertRedirect('/generate');
 
     $generation = Generation::sole();
     expect($generation->status)->toBe(GenerationStatus::Pending)
@@ -168,7 +168,7 @@ it('bills a repeated reference image only once', function () {
         'size' => '1024x1024',
         'quality' => 'low',
         'reference_images' => ['https://example.com/a.png', ' https://example.com/a.png ', 'https://example.com/b.png'],
-    ])->assertRedirect('/history');
+    ])->assertRedirect('/generate');
 
     expect(Generation::sole()->reference_images)->toBe(['https://example.com/a.png', 'https://example.com/b.png']);
 });
@@ -182,4 +182,14 @@ it('shows the most each quality could cost, to point at cheaper options', functi
         // medium: 115 x 5 + 1,650 x 40 + 2,000 x 12.50 = $0.091575, +25% = $0.114468750
         ->assertJsonPath('max_by_quality.medium.exact', '$0.114468750')
         ->assertJsonStructure(['max_by_quality' => ['low', 'medium', 'high']]);
+});
+
+it('shows your latest images under the composer and polls while any is in progress', function () {
+    $user = userWithCredit();
+    Generation::factory()->count(8)->for($user)->create();
+
+    $this->actingAs($user)->get('/generate')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('recent.data', 6)
+            ->where('hasActive', true));
 });

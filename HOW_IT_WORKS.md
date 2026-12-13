@@ -158,3 +158,15 @@ Everything that touches Pixelforge or money writes one JSON line to `storage/log
 `generation.status`, `generation.charged` (tokens, provider cost, charge, hold) and `generation.failed_free`.
 `AssignRequestId` puts a request id into Laravel Context, so it appears on every line, travels into the queued
 submit job, and is returned to the browser as `X-Request-Id`. To follow one image: search its uuid.
+
+## 13. Images (`app/Jobs/StoreGenerationImage.php`, `GenerationImageController`)
+
+Pixelforge's image links expire 24 hours after completion. When a generation succeeds, `ApplyGenerationUpdate`
+queues `StoreGenerationImage` after the transaction commits. The job downloads the PNG (only from the Pixelforge
+host, only real PNGs up to 20 MB, retried with backoff, skipped if already stored) to
+`storage/app/private/generations/{uuid}.png`. `GET /generations/{id}/image` serves it to the owner only (or
+redirects to Pixelforge while its link works), `?download=1` saves it as a file. `pixelforge:store-images`
+runs hourly as a safety net. Deleting an account deletes its files.
+
+On screen: cards show `GeneratingPlaceholder` while waiting (real stages, elapsed time, no fake percentage),
+reveal the image from blurred to sharp when it loads, and open `ImagePreview` (in-app viewer) on click.

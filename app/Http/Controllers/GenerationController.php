@@ -16,6 +16,7 @@ use App\Support\Nanodollars;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,7 +40,7 @@ class GenerationController extends Controller
         try {
             $pricing = $this->pixelforge->pricing();
         } catch (PixelforgeError) {
-            return Inertia::render('Generate', ['pricing' => null, 'prefill' => $prefill]);
+            return Inertia::render('Generate', ['pricing' => null, 'prefill' => $prefill, ...$this->recent($request)]);
         }
 
         return Inertia::render('Generate', [
@@ -52,6 +53,7 @@ class GenerationController extends Controller
                 'markup_percent' => (int) config('pixelforge.markup_percent'),
             ],
             'prefill' => $prefill,
+            ...$this->recent($request),
         ]);
     }
 
@@ -95,7 +97,8 @@ class GenerationController extends Controller
             'message' => 'Sent to Pixelforge. You will pay the actual cost, at most '.Nanodollars::format($generation->estimated_max_charge).'.',
         ]);
 
-        return to_route('history');
+        // Stay on the Generate page: the new image appears in "Recent" below and updates live.
+        return to_route('generate');
     }
 
     /**
@@ -111,6 +114,21 @@ class GenerationController extends Controller
                 ->whereIn('status', [GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing])
                 ->exists(),
         ]);
+    }
+
+    /**
+     * The latest images for the Generate page, and whether any is still in progress (to poll).
+     *
+     * @return array{recent: AnonymousResourceCollection, hasActive: bool}
+     */
+    private function recent(Request $request): array
+    {
+        return [
+            'recent' => GenerationResource::collection($request->user()->generations()->latest('id')->limit(6)->get()),
+            'hasActive' => $request->user()->generations()
+                ->whereIn('status', [GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing])
+                ->exists(),
+        ];
     }
 
     /**

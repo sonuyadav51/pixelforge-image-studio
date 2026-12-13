@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $next_retry_at
  * @property string|null $image_url
  * @property CarbonImmutable|null $image_url_expires_at
+ * @property string|null $image_path
  * @property CarbonImmutable|null $provider_created_at
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $completed_at
@@ -93,8 +94,18 @@ class Generation extends Model
             ->first();
     }
 
+    /**
+     * True when there is no way left to show the image: no copy of ours and Pixelforge's link expired.
+     */
     public function imageHasExpired(): bool
     {
-        return $this->image_url_expires_at !== null && $this->image_url_expires_at->isPast();
+        return $this->image_path === null
+            && $this->image_url_expires_at !== null
+            && $this->image_url_expires_at->isPast();
+    }
+
+    public function hasViewableImage(): bool
+    {
+        return $this->image_path !== null || ($this->image_url !== null && ! $this->imageHasExpired());
     }
 }

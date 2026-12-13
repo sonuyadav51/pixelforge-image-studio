@@ -83,7 +83,7 @@ it('rate limits creating generations per user', function () {
     $payload = ['prompt' => 'A red bicycle', 'size' => '1024x1024', 'quality' => 'low'];
 
     foreach (range(1, 10) as $i) {
-        $this->actingAs($user)->post('/generations', $payload)->assertRedirect('/history');
+        $this->actingAs($user)->post('/generations', $payload)->assertRedirect('/generate');
     }
 
     $this->actingAs($user)->post('/generations', $payload)->assertStatus(429);

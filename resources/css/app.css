@@ -162,3 +162,118 @@
         cursor: not-allowed;
     }
 }
+
+/* Generating animation: a slow moving gradient, floating light, a sweep and an indeterminate bar.
+   No fake percentages: Pixelforge only reports queued, processing and done. */
+@layer components {
+    .pf-aurora {
+        background: linear-gradient(
+            120deg,
+            oklch(0.93 0.05 280),
+            oklch(0.92 0.07 310),
+            oklch(0.93 0.06 350),
+            oklch(0.93 0.05 280)
+        );
+        background-size: 300% 300%;
+        animation: pf-aurora 9s ease-in-out infinite;
+    }
+
+    .dark .pf-aurora {
+        background: linear-gradient(
+            120deg,
+            oklch(0.3 0.08 280),
+            oklch(0.28 0.1 310),
+            oklch(0.3 0.09 350),
+            oklch(0.3 0.08 280)
+        );
+        background-size: 300% 300%;
+    }
+
+    .pf-blob {
+        position: absolute;
+        border-radius: 9999px;
+        filter: blur(32px);
+        opacity: 0.55;
+        animation: pf-float 7s ease-in-out infinite;
+    }
+
+    .pf-sweep::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            100deg,
+            transparent 30%,
+            rgb(255 255 255 / 0.35) 50%,
+            transparent 70%
+        );
+        animation: pf-sweep 2.4s ease-in-out infinite;
+    }
+
+    .pf-indeterminate {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 40%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #4f46e5, #9333ea, #ec4899);
+        animation: pf-indeterminate 1.6s ease-in-out infinite;
+    }
+
+    .pf-reveal {
+        transition:
+            filter 900ms ease,
+            transform 900ms ease,
+            opacity 600ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pf-aurora,
+        .pf-blob,
+        .pf-sweep::after,
+        .pf-indeterminate {
+            animation: none;
+        }
+        .pf-reveal {
+            transition: none;
+        }
+    }
+}
+
+@keyframes pf-aurora {
+    0%,
+    100% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+}
+
+@keyframes pf-float {
+    0%,
+    100% {
+        transform: translate(0, 0) scale(1);
+    }
+    50% {
+        transform: translate(12%, -10%) scale(1.2);
+    }
+}
+
+@keyframes pf-sweep {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes pf-indeterminate {
+    from {
+        left: -40%;
+    }
+    to {
+        left: 100%;
+    }
+}
