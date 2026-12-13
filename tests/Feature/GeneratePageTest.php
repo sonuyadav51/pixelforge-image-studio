@@ -6,6 +6,8 @@ use App\Enums\LedgerType;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -131,4 +133,27 @@ it('gives new users welcome credit', function () {
     ]);
 
     expect(app(Ledger::class)->balance(User::sole()))->toBe(2_000_000_000);
+});
+
+it('asks unverified users to confirm their email before generating', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)->get('/generate')->assertRedirect('/email/verify');
+    $this->actingAs($user)->post('/generations', ['prompt' => 'x', 'size' => '1024x1024', 'quality' => 'low'])
+        ->assertRedirect('/email/verify');
+
+    expect(Generation::count())->toBe(0);
+});
+
+it('emails a verification link on sign up', function () {
+    Notification::fake();
+
+    $this->post('/register', [
+        'name' => 'New Person',
+        'email' => 'asksonuaa+verify@gmail.com',
+        'password' => 'Str0ng!Passw0rd',
+        'password_confirmation' => 'Str0ng!Passw0rd',
+    ])->assertRedirect();
+
+    Notification::assertSentTo(User::sole(), VerifyEmail::class);
 });

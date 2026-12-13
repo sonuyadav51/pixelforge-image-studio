@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             balance: Money | null;
             creditPacks: number[];
+            mailFrom: string;
             [key: string]: unknown;
         };
     }

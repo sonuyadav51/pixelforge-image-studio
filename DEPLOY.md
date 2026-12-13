@@ -91,6 +91,11 @@ don't rename or drop in the same release).
 - `DB_*` for the `promptedit` database
 - `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `SESSION_DRIVER=database`
 - `LOG_CHANNEL=daily` (14 days)
+- `MAIL_MAILER=ses` with a send-only Amazon SES key (region us-east-2). Verification and password reset emails come from
+  **`no-reply@mail.shopiagents.com`** ("Pixelforge Studio"), a sending domain that is already verified in SES with
+  SPF and DKIM; this demo borrows it for now. The sign-up, verification and password reset pages say so, and tell
+  people to check spam.
+- `PASSKEYS_USER_HANDLE_SECRET`: its own secret, so rotating `APP_KEY` does not break passkeys
 - `PIXELFORGE_API_KEY` and `PIXELFORGE_WEBHOOK_SECRET` of the **production** Pixelforge key. Local development
   uses a different key, so production's `GET /v1/usage` only contains production generations and the admin
   report can reconcile them exactly.
@@ -105,6 +110,7 @@ behind the proxy.
 |---|---|
 | Passwords | 12 to 128 characters, upper and lower case, a number and a symbol, and in production not found in known breaches (Have I Been Pwned, k-anonymity). A live checklist on sign up, reset and change password. Two-factor authentication and passkeys available in Settings |
 | Login | 5 attempts per minute per email and IP, then locked out (Fortify) |
+| Email | Sign up requires a verified email before generating; verification and reset links are signed and expire; resend limited to 6 per minute |
 | Sign up and password reset | 5 sign ups and 5 reset emails per hour per IP (`ThrottleAuthForms`) |
 | App endpoints | Per user: 10 generations per minute and 60 per hour, 120 estimates per minute, 20 "Check now" per minute, 5 credit purchases per minute; 240 requests per minute overall; webhooks 600 per minute per IP |
 | Provider quota | Pixelforge allows 500 generations per day for the whole account, so each user may create 30 per UTC day and fake credit balances are capped at $50 |

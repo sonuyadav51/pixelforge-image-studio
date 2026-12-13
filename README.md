@@ -20,7 +20,7 @@ Built with **Laravel 13, Vue 3, Inertia 3**, Postgres, Pest.
 
 | Feature | Where |
 |---|---|
-| Sign up, log in (Laravel Fortify) | `/register`, `/login` |
+| Sign up with email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
 | Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send** | `/generate` |
 | History: live status (sending, waiting to retry, queued, processing, succeeded, failed), estimated vs paid, image, token details | `/history` |
 | Webhooks: signature check, dedupe by event id, out-of-order safe | `POST /webhooks/pixelforge` |
@@ -163,7 +163,6 @@ something is in progress). Simpler and sturdier than websockets at this size.
 - **One Pixelforge account behind all users.** The 3-slot concurrency and 60 requests per minute limits
   are shared, so under load users wait in our queue. We show that wait instead of hiding it.
 - **Polling the page instead of websockets.** A few extra requests per active user, no extra servers.
-- **Email verification is off**, because the demo has no mail server.
 
 ## What I would do next
 
