@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'balance' => fn () => $request->user() ? GenerationResource::money(app(Ledger::class)->balance($request->user())) : null,
             'creditPacks' => CreditController::PACKS,
+            'mailFrom' => config('mail.from.address'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

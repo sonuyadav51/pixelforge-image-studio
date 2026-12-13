@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { Form, Head } from '@inertiajs/vue3';
+import EmailSenderNote from '@/components/EmailSenderNote.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import PasswordRequirements from '@/components/PasswordRequirements.vue';
@@ -96,6 +97,8 @@ const newPassword = ref('');
                 />
                 <InputError :message="errors.password_confirmation" />
             </div>
+
+            <EmailSenderNote what="a link to confirm your email address" />
 
             <Button
                 type="submit"
