@@ -15,13 +15,15 @@ Built with **Laravel 13, Vue 3, Inertia 3**, Postgres, Pest.
 - Where and how it is deployed (own server, isolated, CI/CD with automatic rollback): [DEPLOY.md](DEPLOY.md)
 - How each part works, in plain words: [HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 - How Claude Code is set up in this repo: [docs/claude-code.md](docs/claude-code.md)
+- How it was tested and reviewed (automated tests, Claude Code with Playwright, my manual testing and code review): [docs/testing-and-review.md](docs/testing-and-review.md)
 
 ## What it does
 
 | Feature | Where |
 |---|---|
-| Sign up with email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
-| Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send** | `/generate` |
+| Sign up with Terms of Service and Privacy Policy acceptance (pop-up, recorded), email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
+| Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send**, a token breakdown and cheaper quality suggestions; repeated reference URLs are billed once | `/generate` |
+| In-app image preview (large view, previous and next with arrow keys, download); images are copied to our own storage after success, so they never expire | `/generate`, `/history` |
 | History: live status (sending, waiting to retry, queued, processing, succeeded, failed), estimated vs paid, image, token details | `/history` |
 | Webhooks: signature check, dedupe by event id, out-of-order safe | `POST /webhooks/pixelforge` |
 | Polling fallback when webhooks are lost | `pixelforge:poll`, every minute |
@@ -57,7 +59,7 @@ Make any registered user an admin with `php artisan app:make-admin you@example.c
 ## Tests
 
 ```bash
-php artisan test --compact      # 122 tests
+php artisan test --compact      # 158 tests
 vendor/bin/phpstan              # static analysis, level 7
 vendor/bin/pint --test          # code style
 npm run check && npm run types:check
@@ -92,8 +94,8 @@ itself if the check fails. Details, diagrams and the server config files: [DEPLO
 
 ## Security
 
-Production-level basics are in place: a strong password policy (12+ characters, mixed case, number, symbol,
-breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
+Production-level basics are in place: a strong password policy (12+ characters, mixed case and a number, symbols optional so browser
+generated passwords work, breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
 every app endpoint, per-user daily caps that protect the shared Pixelforge quota, security headers,
 trusted host and proxy settings, encrypted sessions, dependency audits in CI, nightly verified backups and an
 uptime monitor. The full table is in [DEPLOY.md](DEPLOY.md#security-and-abuse-protection).
@@ -155,8 +157,9 @@ something is in progress). Simpler and sturdier than websockets at this size.
 
 ## Trade-offs
 
-- **Images are not stored.** Pixelforge URLs expire after 24 hours and the brief allows that; the card then
-  says "Image link expired". Copying them to object storage is a small queued job.
+- **Images live on the server disk.** A queued job copies each PNG from Pixelforge (whose links expire after 24
+  hours), only from the Pixelforge host and only if it is a real PNG. On a bigger setup they would go to object
+  storage (S3 or R2) behind signed URLs.
 - **Price changes between estimate and creation.** If Pixelforge raised rates in that window, the actual
   charge could exceed the hold. We still charge the exact actual cost (the balance can go slightly
   negative) rather than charge less than it cost us.
@@ -166,7 +169,7 @@ something is in progress). Simpler and sturdier than websockets at this size.
 
 ## What I would do next
 
-1. Copy finished images to object storage so they never expire.
+1. Move stored images to object storage (S3 or R2) with signed URLs and a CDN.
 2. A local concurrency limiter (Redis semaphore of 3) so we stop calling Pixelforge when every slot is
    busy, instead of learning it from a 429.
 3. Run `pixelforge:reconcile` daily and alert on any mismatch.

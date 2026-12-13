@@ -19,6 +19,18 @@ class GenerationRequest extends FormRequest
     }
 
     /**
+     * Each reference image is billed 765 tokens, so the same URL twice would cost twice for nothing.
+     * (Prompts are already trimmed by Laravel's TrimStrings middleware; every 4 characters is a token.)
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_array($this->input('reference_images'))) {
+            $urls = array_map(fn ($url) => is_string($url) ? trim($url) : $url, $this->input('reference_images'));
+            $this->merge(['reference_images' => array_values(array_unique($urls, SORT_REGULAR))]);
+        }
+    }
+
+    /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array

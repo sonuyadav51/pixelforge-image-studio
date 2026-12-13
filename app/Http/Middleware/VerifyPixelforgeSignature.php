@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PixelforgeLog;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +18,8 @@ class VerifyPixelforgeSignature
     public function handle(Request $request, Closure $next): Response
     {
         if (! $this->isValid($request)) {
+            PixelforgeLog::warning('webhook.rejected_signature', ['ip' => $request->ip(), 'event_id' => $request->header('Pixelforge-Event-Id')]);
+
             return response()->json(['error' => 'Invalid Pixelforge signature.'], 400);
         }
 

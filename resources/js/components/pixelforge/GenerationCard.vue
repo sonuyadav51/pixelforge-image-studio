@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { useNow } from '@vueuse/core';
-import { CircleAlert, ImageOff, RefreshCw, RotateCcw } from '@lucide/vue';
+import {
+    CircleAlert,
+    ImageOff,
+    Maximize2,
+    RefreshCw,
+    RotateCcw,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Amount from '@/components/pixelforge/Amount.vue';
+import GeneratingPlaceholder from '@/components/pixelforge/GeneratingPlaceholder.vue';
 import StatusBadge from '@/components/pixelforge/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { dateTime, fromNow } from '@/lib/time';
@@ -12,11 +19,13 @@ import { refresh } from '@/routes/generations';
 import type { Generation } from '@/types';
 
 const props = defineProps<{ generation: Generation }>();
+const emit = defineEmits<{ preview: [] }>();
 const g = computed(() => props.generation);
 
 const now = useNow({ interval: 1000 });
 const checking = ref(false);
 const showDetails = ref(false);
+const imageLoaded = ref(false);
 
 const inProgress = computed(() =>
     ['pending', 'queued', 'processing'].includes(g.value.status),
@@ -73,25 +82,32 @@ function checkNow(): void {
         <div
             class="relative flex aspect-square items-center justify-center bg-muted/60"
         >
-            <a
+            <button
                 v-if="g.image_url"
-                :href="g.image_url"
-                target="_blank"
-                rel="noopener"
-                class="block size-full"
+                type="button"
+                class="group relative block size-full overflow-hidden"
+                :aria-label="`View image: ${g.prompt}`"
+                @click="emit('preview')"
             >
                 <img
                     :src="g.image_url"
                     :alt="g.prompt"
                     loading="lazy"
-                    class="size-full object-contain"
+                    :class="[
+                        'pf-reveal size-full object-contain',
+                        imageLoaded
+                            ? 'blur-0 scale-100 opacity-100'
+                            : 'scale-105 opacity-0 blur-xl',
+                    ]"
+                    @load="imageLoaded = true"
                 />
-            </a>
-            <div
-                v-else-if="inProgress"
-                class="size-full animate-pulse bg-gradient-to-br from-muted to-muted-foreground/10"
-                aria-label="Image not ready yet"
-            />
+                <span
+                    class="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                >
+                    <Maximize2 class="size-3.5" /> View
+                </span>
+            </button>
+            <GeneratingPlaceholder v-else-if="inProgress" :generation="g" />
             <div
                 v-else-if="g.status === 'failed'"
                 class="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground"

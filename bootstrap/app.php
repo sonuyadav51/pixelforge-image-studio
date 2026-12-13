@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -28,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Outside local and tests, only answer for the APP_URL host (no Host header injection
         // in password reset links or redirects).
         $middleware->trustHosts();
+
+        // A request id on every request, log line and queued job.
+        $middleware->prepend(AssignRequestId::class);
 
         $middleware->web(append: [
             HandleAppearance::class,

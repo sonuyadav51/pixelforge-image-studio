@@ -7,9 +7,9 @@ use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\PixelforgeError;
+use App\Support\PixelforgeLog;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -59,14 +59,16 @@ class SubmitGeneration implements ShouldQueue
 
             if (in_array($error->errorCode, ['invalid_api_key', 'idempotency_key_reused'], true)) {
                 // Our bug or our configuration, never the user's fault: make it loud.
-                Log::error('Pixelforge rejected our request', ['generation' => $generation->uuid, 'code' => $error->errorCode]);
+                PixelforgeLog::error('generation.configuration_error', ['generation' => $generation->uuid, 'error_code' => $error->errorCode]);
             }
 
+            PixelforgeLog::warning('generation.submit_failed', ['generation' => $generation->uuid, 'error_code' => $error->errorCode, 'attempts' => $generation->submit_attempts]);
             $apply->failBeforeAcceptance($generation, $error->errorCode, self::explain($error));
 
             return;
         }
 
+        PixelforgeLog::info('generation.accepted', ['generation' => $generation->uuid, 'pixelforge_id' => $object['id'] ?? null, 'attempts' => $generation->submit_attempts]);
         $apply->handle($generation, $object);
     }
 
@@ -121,6 +123,7 @@ class SubmitGeneration implements ShouldQueue
             'next_retry_at' => now()->addSeconds($delay),
         ]);
 
+        PixelforgeLog::info('generation.retry_scheduled', ['generation' => $generation->uuid, 'error_code' => $error->errorCode, 'attempt' => $generation->submit_attempts, 'delay_seconds' => $delay]);
         $this->release($delay);
     }
 

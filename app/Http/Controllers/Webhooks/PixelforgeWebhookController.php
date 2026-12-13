@@ -6,10 +6,10 @@ use App\Actions\ApplyGenerationUpdate;
 use App\Http\Controllers\Controller;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
+use App\Support\PixelforgeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Receives Pixelforge webhooks (signature already checked by VerifyPixelforgeSignature).
@@ -60,8 +60,18 @@ class PixelforgeWebhookController extends Controller
             return 'applied';
         });
 
+        $context = [
+            'event_id' => $event['id'],
+            'type' => $event['type'],
+            'result' => $result,
+            'delivery_attempt' => $request->header('Pixelforge-Delivery-Attempt'),
+            'pixelforge_id' => $object['id'] ?? null,
+        ];
+
         if ($result === 'unknown_generation') {
-            Log::warning('Pixelforge webhook for a generation we do not know', ['event_id' => $event['id']]);
+            PixelforgeLog::warning('webhook.unknown_generation', $context);
+        } else {
+            PixelforgeLog::info('webhook.received', $context);
         }
 
         return response()->json(['status' => $result]);

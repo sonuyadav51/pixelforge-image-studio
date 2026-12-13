@@ -2,10 +2,12 @@
 
 use App\Billing\Ledger;
 use App\Enums\LedgerType;
+use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -16,6 +18,12 @@ use Tests\TestCase;
 */
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(function () {
+        // Tests never reach the internet: any HTTP call without an Http::fake() fails loudly.
+        Http::preventStrayRequests();
+        // Image copies are tested on their own (StoreGenerationImageTest), not inside every webhook test.
+        Queue::fake([StoreGenerationImage::class]);
+    })
     ->in('Feature');
 
 const TEST_WEBHOOK_SECRET = 'whsec_test_secret';

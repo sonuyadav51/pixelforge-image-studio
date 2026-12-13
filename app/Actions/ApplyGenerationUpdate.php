@@ -4,11 +4,14 @@ namespace App\Actions;
 
 use App\Billing\Ledger;
 use App\Enums\GenerationStatus;
+use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
 use App\Pricing\CostCalculator;
 use App\Pricing\Markup;
 use App\Pricing\Rates;
 use App\Pricing\TokenUsage;
+use App\Support\Nanodollars;
+use App\Support\PixelforgeLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +51,7 @@ final readonly class ApplyGenerationUpdate
             $locked->last_checked_at = now();
 
             if ($locked->status->canMoveTo($next)) {
+                PixelforgeLog::info('generation.status', ['generation' => $locked->uuid, 'from' => $locked->status->value, 'to' => $next->value]);
                 $locked->status = $next;
                 $locked->retry_reason = null;
                 $locked->next_retry_at = null;
@@ -115,6 +119,18 @@ final readonly class ApplyGenerationUpdate
         ]);
 
         $this->ledger->settle($generation, $charge);
+
+        // Keep our own copy of the image, once this transaction has committed.
+        StoreGenerationImage::dispatch($generation)->afterCommit();
+
+        PixelforgeLog::info('generation.charged', [
+            'generation' => $generation->uuid,
+            'user_id' => $generation->user_id,
+            'tokens' => (array) $usage,
+            'provider_cost_usd' => Nanodollars::toDollars($providerCost),
+            'charged_usd' => Nanodollars::toDollars($charge),
+            'held_usd' => Nanodollars::toDollars($generation->estimated_max_charge),
+        ]);
     }
 
     private function fail(Generation $generation, string $code, string $message, ?string $completedAt): void
@@ -127,6 +143,7 @@ final readonly class ApplyGenerationUpdate
             'completed_at' => self::time($completedAt) ?? now(),
         ]);
 
+        PixelforgeLog::info('generation.failed_free', ['generation' => $generation->uuid, 'error_code' => $code]);
         $this->ledger->releaseHold($generation);
     }
 

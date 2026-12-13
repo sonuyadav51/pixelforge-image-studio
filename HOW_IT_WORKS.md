@@ -149,3 +149,24 @@ if both the count and the nanodollar cost are equal. `pixelforge:reconcile` prin
 | Cancel a queued generation | New status rank rules in `GenerationStatus`, release the hold in `ApplyGenerationUpdate` |
 | Per-user daily limit | Check in `CreateGeneration::handle` before the hold |
 | Email when an image is ready | Event or notification from `ApplyGenerationUpdate` after the transaction commits |
+
+## 12. Logging (`app/Support/PixelforgeLog.php`, `app/Http/Middleware/AssignRequestId.php`)
+
+Everything that touches Pixelforge or money writes one JSON line to `storage/logs/pixelforge-*.log`:
+`pixelforge.api` (every call with status and duration), `generation.retry_scheduled`, `generation.accepted`,
+`generation.submit_failed`, `webhook.received` (result applied or duplicate), `webhook.rejected_signature`,
+`generation.status`, `generation.charged` (tokens, provider cost, charge, hold) and `generation.failed_free`.
+`AssignRequestId` puts a request id into Laravel Context, so it appears on every line, travels into the queued
+submit job, and is returned to the browser as `X-Request-Id`. To follow one image: search its uuid.
+
+## 13. Images (`app/Jobs/StoreGenerationImage.php`, `GenerationImageController`)
+
+Pixelforge's image links expire 24 hours after completion. When a generation succeeds, `ApplyGenerationUpdate`
+queues `StoreGenerationImage` after the transaction commits. The job downloads the PNG (only from the Pixelforge
+host, only real PNGs up to 20 MB, retried with backoff, skipped if already stored) to
+`storage/app/private/generations/{uuid}.png`. `GET /generations/{id}/image` serves it to the owner only (or
+redirects to Pixelforge while its link works), `?download=1` saves it as a file. `pixelforge:store-images`
+runs hourly as a safety net. Deleting an account deletes its files.
+
+On screen: cards show `GeneratingPlaceholder` while waiting (real stages, elapsed time, no fake percentage),
+reveal the image from blurred to sharp when it loads, and open `ImagePreview` (in-app viewer) on click.

@@ -49,11 +49,13 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        // The same strong policy everywhere: 12 to 128 characters with upper and lower case
-        // letters, a number and a symbol. In production also refuse passwords found in known
-        // data breaches (Have I Been Pwned, k-anonymity: only a hash prefix leaves the server).
+        // The same policy everywhere: 12 to 128 characters with upper and lower case letters and a
+        // number. Symbols are allowed but not required: browser and Google generated passwords are
+        // long and random but often have none, and NIST 800-63B favours length plus a breach check
+        // over symbol rules. In production also refuse passwords found in known data breaches
+        // (Have I Been Pwned, k-anonymity: only a hash prefix leaves the server).
         Password::defaults(function (): Password {
-            $rule = Password::min(12)->max(128)->mixedCase()->letters()->numbers()->symbols();
+            $rule = Password::min(12)->max(128)->mixedCase()->letters()->numbers();
 
             return app()->isProduction() ? $rule->uncompromised() : $rule;
         });

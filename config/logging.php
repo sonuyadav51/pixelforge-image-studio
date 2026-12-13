@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -51,6 +52,16 @@ return [
     */
 
     'channels' => [
+
+        // Everything about Pixelforge: API calls, retries, webhooks, charges. JSON lines, 30 days.
+        'pixelforge' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/pixelforge.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => 30,
+            'formatter' => JsonFormatter::class,
+            'replace_placeholders' => true,
+        ],
 
         'stack' => [
             'driver' => 'stack',
