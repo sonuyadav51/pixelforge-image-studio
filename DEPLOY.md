@@ -43,7 +43,7 @@ be removed completely with one script.
 
 | Piece | Choice | Why |
 |---|---|---|
-| Domain | `promptedit.sonuyadav.in`, Cloudflare DNS, **DNS only** (grey cloud) | Caddy completes the Let's Encrypt challenge itself and renews automatically |
+| Domain | `promptedit.sonuyadav.in`, an A record created with the Cloudflare API, **DNS only** (grey cloud) | Caddy completes the Let's Encrypt challenge itself and renews automatically |
 | TLS and routing | The server's existing Caddy, one site block (`deploy/server/Caddyfile.site`) | Reuses the hardened setup (HSTS, nosniff, referrer policy, dotfiles blocked, rotated JSON access logs without auth or cookie headers) |
 | PHP server | A **separate** FrankenPHP process for this app on localhost (`deploy/server/promptedit.service`) | Own user, own memory limit, restarted on every deploy without reloading the other sites |
 | Queue and scheduler | Supervisor programs (`deploy/server/supervisor-promptedit.conf`) | Restarted automatically if they crash; the scheduler runs the lost-webhook poller every minute |
