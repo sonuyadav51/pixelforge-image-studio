@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\DeleteAccount;
 use App\Enums\GenerationStatus;
 use App\Jobs\StoreGenerationImage;
 use App\Models\Generation;
@@ -106,7 +107,7 @@ it('deletes stored images with the account', function () {
     $generation = succeededWithImage(['image_path' => 'generations/z.png']);
     Storage::disk('local')->put('generations/z.png', PNG);
 
-    $generation->user->delete();
+    app(DeleteAccount::class)->handle($generation->user);
 
     Storage::disk('local')->assertMissing('generations/z.png');
 });

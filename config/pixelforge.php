@@ -17,6 +17,15 @@ return [
     // account, so one user must not be able to use them all up.
     'user_daily_limit' => (int) env('PIXELFORGE_USER_DAILY_LIMIT', 30),
 
+    // And for the whole app together, kept below the account's 500 so a few accounts cannot use it all.
+    'app_daily_limit' => (int) env('PIXELFORGE_APP_DAILY_LIMIT', 400),
+
+    // Pixelforge allows 60 requests per minute for the whole account. We stay under it ourselves:
+    // all calls share this budget, and background checks (polling, Check now, usage) get at most
+    // the second number, so submits always have room.
+    'app_requests_per_minute' => (int) env('PIXELFORGE_APP_REQUESTS_PER_MINUTE', 50),
+    'background_requests_per_minute' => (int) env('PIXELFORGE_BACKGROUND_REQUESTS_PER_MINUTE', 25),
+
     // Fake "Buy credits" cannot take a balance above this many dollars.
     'max_balance_dollars' => (int) env('MAX_BALANCE_DOLLARS', 50),
 

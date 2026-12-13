@@ -75,7 +75,7 @@ final class SpendReport
      * Compare our provider cost per day with Pixelforge's GET /v1/usage response.
      *
      * @param  list<array{date: string, generations: int, cost_usd: string}>  $usage  From PixelforgeClient::usage()
-     * @return list<array{date: string, our_generations: int, their_generations: int, our_cost: int, their_cost: int, matches: bool}>
+     * @return list<array{date: string, our_generations: int, their_generations: int, our_cost: int, their_cost: int, matches: bool, counts_match: bool}>
      */
     public function reconcile(CarbonImmutable $from, CarbonImmutable $to, array $usage): array
     {
@@ -91,7 +91,9 @@ final class SpendReport
                 'their_generations' => (int) $theirs['generations'],
                 'our_cost' => $our['provider_cost'],
                 'their_cost' => $theirCost,
-                'matches' => $our['provider_cost'] === $theirCost && $our['generations'] === (int) $theirs['generations'],
+                // Money is what must match. Counts are shown too, but Pixelforge may count differently.
+                'matches' => $our['provider_cost'] === $theirCost,
+                'counts_match' => $our['generations'] === (int) $theirs['generations'],
             ];
         }, $usage);
     }

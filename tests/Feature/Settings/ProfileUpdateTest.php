@@ -119,7 +119,10 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect(route('home'));
 
         $this->assertGuest();
-        $this->assertNull($user->fresh());
+        // Anonymised and soft deleted, not erased: billing history must keep matching Pixelforge.
+        $this->assertSoftDeleted($user);
+        $this->assertSame('Deleted user', $user->fresh()->name);
+        $this->assertStringEndsWith('@deleted.invalid', $user->fresh()->email);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()

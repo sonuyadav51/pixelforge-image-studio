@@ -23,11 +23,23 @@ class SubmitGeneration implements ShouldQueue
 {
     use Queueable;
 
-    /** Give up after this many attempts for overloads, rate limits and network errors. */
+    /** Give up after this many attempts when Pixelforge said "nothing was created" (overload, rate limit). */
     public const MAX_ATTEMPTS = 6;
+
+    /**
+     * After a timeout or a 5xx we cannot know whether Pixelforge created the generation, so we keep
+     * retrying with the same Idempotency-Key (a replay returns the existing one and costs nothing)
+     * for this long before giving up.
+     */
+    public const MAX_UNKNOWN_OUTCOME_MINUTES = 30;
+
+    /** Errors after which Pixelforge may have created the generation. */
+    private const AMBIGUOUS = ['connection_error', 'server_error'];
 
     /** Waiting for a free concurrency slot is normal; allow it for this long. */
     public const MAX_SLOT_WAIT_MINUTES = 15;
+
+    public const UNCONFIRMED_MESSAGE = 'We could not confirm with Pixelforge whether this image was started. You were not charged. If Pixelforge did make it, it will appear here automatically.';
 
     /** We decide when to stop retrying ourselves (see mayRetry), so the queue never gives up first. */
     public int $tries = 0;
@@ -51,6 +63,10 @@ class SubmitGeneration implements ShouldQueue
         try {
             $object = $client->createGeneration($this->parameters($generation), $generation->uuid);
         } catch (PixelforgeError $error) {
+            if (in_array($error->errorCode, self::AMBIGUOUS, true) && ! $generation->submit_outcome_unknown) {
+                $generation->forceFill(['submit_outcome_unknown' => true])->save();
+            }
+
             if ($error->isRetryable() && $this->mayRetry($generation, $error)) {
                 $this->retryLater($generation, $error);
 
@@ -62,8 +78,11 @@ class SubmitGeneration implements ShouldQueue
                 PixelforgeLog::error('generation.configuration_error', ['generation' => $generation->uuid, 'error_code' => $error->errorCode]);
             }
 
-            PixelforgeLog::warning('generation.submit_failed', ['generation' => $generation->uuid, 'error_code' => $error->errorCode, 'attempts' => $generation->submit_attempts]);
-            $apply->failBeforeAcceptance($generation, $error->errorCode, self::explain($error));
+            // If an earlier attempt may have reached Pixelforge, say so: a later webhook can still revive it.
+            $code = $generation->submit_outcome_unknown ? 'submit_unconfirmed' : $error->errorCode;
+
+            PixelforgeLog::warning('generation.submit_failed', ['generation' => $generation->uuid, 'error_code' => $code, 'attempts' => $generation->submit_attempts]);
+            $apply->failBeforeAcceptance($generation, $code, $generation->submit_outcome_unknown ? self::UNCONFIRMED_MESSAGE : self::explain($error));
 
             return;
         }
@@ -78,6 +97,7 @@ class SubmitGeneration implements ShouldQueue
      */
     public function failed(?Throwable $exception): void
     {
+        // failBeforeAcceptance only acts on rows Pixelforge has not accepted (still pending).
         app(ApplyGenerationUpdate::class)->failBeforeAcceptance(
             $this->generation,
             'submit_failed',
@@ -104,7 +124,12 @@ class SubmitGeneration implements ShouldQueue
 
     private function mayRetry(Generation $generation, PixelforgeError $error): bool
     {
-        if ($error->errorCode === 'concurrency_limit_exceeded') {
+        if ($generation->submit_outcome_unknown) {
+            return $generation->created_at->diffInMinutes(now()) < self::MAX_UNKNOWN_OUTCOME_MINUTES;
+        }
+
+        // Waiting for a slot or for our own request budget is normal: limit it by time, not attempts.
+        if (in_array($error->errorCode, ['concurrency_limit_exceeded', 'local_rate_limited'], true)) {
             return $generation->created_at->diffInMinutes(now()) < self::MAX_SLOT_WAIT_MINUTES;
         }
 

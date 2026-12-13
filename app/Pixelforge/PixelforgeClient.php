@@ -9,6 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Thin HTTP client for the Pixelforge API. Turns every error into a PixelforgeError.
@@ -18,10 +19,14 @@ class PixelforgeClient
 {
     public function pricing(): PricingTable
     {
-        /** @var array{rates: array<string, string>, tokens: array<string, mixed>} $pricing */
-        $pricing = Cache::remember('pixelforge.pricing', config('pixelforge.pricing_cache_seconds'), function (): array {
-            return $this->send('GET /pricing', fn (PendingRequest $http) => $http->get('/pricing'));
-        });
+        try {
+            /** @var array{rates: array<string, string>, tokens: array<string, mixed>} $pricing */
+            $pricing = Cache::remember('pixelforge.pricing', config('pixelforge.pricing_cache_seconds'), function (): array {
+                return $this->send('GET /pricing', fn (PendingRequest $http) => $http->get('/pricing'));
+            });
+        } catch (PixelforgeError $error) {
+            throw new PricingUnavailable('Pixelforge pricing is unavailable: '.$error->errorCode, previous: $error);
+        }
 
         return PricingTable::fromApi($pricing);
     }
@@ -77,6 +82,7 @@ class PixelforgeClient
             ->connectTimeout(5)
             ->timeout(20);
 
+        $this->reserveRequest($endpoint);
         $started = hrtime(true);
 
         try {
@@ -110,6 +116,32 @@ class PixelforgeClient
             httpStatus: $response->status(),
             retryAfter: is_numeric($retryAfter) ? (int) $retryAfter : null,
         );
+    }
+
+    /**
+     * Stay under Pixelforge's 60 requests per minute for the whole account, across all users and
+     * workers, instead of learning about it from 429s. Background reads get a smaller share.
+     *
+     * @throws PixelforgeError local_rate_limited (retryable: nothing was sent, nothing was created)
+     */
+    private function reserveRequest(string $endpoint): void
+    {
+        $buckets = ['pixelforge:requests' => (int) config('pixelforge.app_requests_per_minute')];
+        if (str_starts_with($endpoint, 'GET') && $endpoint !== 'GET /pricing') {
+            $buckets['pixelforge:background-requests'] = (int) config('pixelforge.background_requests_per_minute');
+        }
+
+        foreach ($buckets as $key => $limit) {
+            if (RateLimiter::tooManyAttempts($key, $limit)) {
+                PixelforgeLog::warning('pixelforge.local_rate_limited', ['endpoint' => $endpoint, 'bucket' => $key]);
+
+                throw new PixelforgeError('local_rate_limited', 'Pausing to stay inside the Pixelforge request limit.', 429, RateLimiter::availableIn($key));
+            }
+        }
+
+        foreach (array_keys($buckets) as $key) {
+            RateLimiter::hit($key, 60);
+        }
     }
 
     private static function since(int $started): int

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\DeleteAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
@@ -52,7 +53,8 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        // Anonymise, not erase: billing history must keep matching Pixelforge (see DeleteAccount).
+        app(DeleteAccount::class)->handle($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
