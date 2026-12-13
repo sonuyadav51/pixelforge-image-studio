@@ -40,6 +40,8 @@ final class Nanodollars
     /**
      * A short amount for people to read, such as "$0.0461". Display only: rounds half up.
      * The exact value is always kept in the database and shown on hover.
+     *
+     * @param  int<0, 9>  $decimals
      */
     public static function format(int $nanodollars, int $decimals = 4): string
     {
