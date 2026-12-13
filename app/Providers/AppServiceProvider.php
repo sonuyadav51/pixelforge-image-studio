@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Auth\GeneratePasskeyRegistrationOptions;
 use App\Models\User;
 use App\Pricing\Markup;
 use Carbon\CarbonImmutable;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Markup::class, fn (): Markup => new Markup((int) config('pixelforge.markup_percent')));
+        $this->app->bind(GenerateRegistrationOptions::class, GeneratePasskeyRegistrationOptions::class);
     }
 
     /**

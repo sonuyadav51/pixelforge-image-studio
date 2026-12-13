@@ -20,13 +20,12 @@ defineProps<{
                         :href="home()"
                         class="flex flex-col items-center gap-2 font-medium"
                     >
-                        <div
-                            class="mb-1 flex h-9 w-9 items-center justify-center rounded-md"
-                        >
-                            <AppLogoIcon
-                                class="size-9 fill-current text-[var(--foreground)] dark:text-white"
-                            />
-                        </div>
+                        <AppLogoIcon
+                            class="mb-1 size-12 rounded-xl shadow-md"
+                        />
+                        <span class="text-base font-semibold">{{
+                            $page.props.name
+                        }}</span>
                         <span class="sr-only">{{ title }}</span>
                     </Link>
                     <div class="space-y-2 text-center">
