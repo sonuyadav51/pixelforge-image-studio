@@ -1,0 +1,2 @@
+# The promptedit deploy user may only restart its own services.
+promptedit ALL=(root) NOPASSWD: /usr/bin/systemctl restart promptedit, /usr/bin/systemctl is-active promptedit, /usr/bin/supervisorctl restart promptedit-queue promptedit-scheduler, /usr/bin/supervisorctl status promptedit-queue promptedit-scheduler

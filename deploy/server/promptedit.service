@@ -1,0 +1,19 @@
+[Unit]
+Description=Pixelforge Studio (PromptEdit take-home), FrankenPHP on 127.0.0.1:8091
+After=network.target postgresql.service
+
+[Service]
+User=promptedit
+Group=promptedit
+WorkingDirectory=/var/www/promptedit/current
+Environment=XDG_DATA_HOME=/home/promptedit/.local/share XDG_CONFIG_HOME=/home/promptedit/.config
+ExecStart=/usr/local/bin/frankenphp php-server --listen 127.0.0.1:8091 --root /var/www/promptedit/current/public
+Restart=on-failure
+RestartSec=2
+MemoryMax=512M
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -11,7 +11,8 @@ checked against Pixelforge's own `GET /v1/usage`.
 
 Built with **Laravel 13, Vue 3, Inertia 3**, Postgres, Pest.
 
-- Live app: _added after deploy_
+- Live app: https://promptedit.sonuyadav.in
+- Where and how it is deployed (own server, isolated, CI/CD with automatic rollback): [DEPLOY.md](DEPLOY.md)
 - How each part works, in plain words: [HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 - How Claude Code is set up in this repo: [docs/claude-code.md](docs/claude-code.md)
 
@@ -80,6 +81,14 @@ Manual checks with Pixelforge's test keywords: `php artisan pixelforge:chaos <em
 `[duplicate]`, `[fail]`, `[blocked]` and `[slow]` and checks every final state and that the balance moved
 by exactly the sum of the charges. `php artisan pixelforge:reconcile` compares our costs with
 `GET /v1/usage` day by day.
+
+## Deployment
+
+Runs on my own VPS at **https://promptedit.sonuyadav.in** (Cloudflare DNS, Caddy with automatic TLS), isolated from
+the other services on the box: its own Linux user, FrankenPHP process, PostgreSQL database and Supervisor
+workers. Every push to `main` runs the full CI and then deploys with GitHub Actions: build, upload a release,
+migrate, switch the `current` symlink atomically, restart only this app, health check, and roll back by
+itself if the check fails. Details, diagrams and the server config files: [DEPLOY.md](DEPLOY.md) and `deploy/`.
 
 ## Decisions
 

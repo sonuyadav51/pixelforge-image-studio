@@ -1,0 +1,11 @@
+# Added to the server's main Caddyfile (FrankenPHP serves the other sites on this box).
+# Caddy terminates TLS (automatic Let's Encrypt certificate) and forwards to this app's
+# own FrankenPHP process, which only listens on localhost.
+# "hardening" and "access_log" are snippets shared by every site on the server:
+# security headers, 404 for dotfiles, and a rotated JSON access log without auth or cookie headers.
+promptedit.sonuyadav.in {
+	import hardening
+	import access_log promptedit
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8091
+}

@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // In production the server's main Caddy terminates TLS and proxies to this app on localhost.
+        $middleware->trustProxies(at: '127.0.0.1');
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
