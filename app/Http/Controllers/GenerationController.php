@@ -12,7 +12,11 @@ use App\Models\Generation;
 use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\PixelforgeError;
 use App\Pixelforge\PricingUnavailable;
+use App\Pricing\CostCalculator;
+use App\Pricing\Estimate;
 use App\Pricing\Estimator;
+use App\Pricing\Rates;
+use App\Pricing\TokenUsage;
 use App\Support\Nanodollars;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +56,15 @@ class GenerationController extends Controller
                 'output_tokens' => $pricing->outputTokens,
                 'reasoning_tokens' => $pricing->reasoningTokens,
                 'markup_percent' => (int) config('pixelforge.markup_percent'),
+                // Limits and token facts the form shows, from one place (the server).
+                'limits' => [
+                    'max_prompt_characters' => GenerationRequest::MAX_PROMPT_CHARACTERS,
+                    'max_reference_images' => GenerationRequest::MAX_REFERENCE_IMAGES,
+                    'characters_per_text_token' => $pricing->charactersPerTextToken,
+                    'tokens_per_reference_image' => $pricing->tokensPerReferenceImage,
+                    'default_size' => $pricing->sizes()[0] ?? '1024x1024',
+                    'default_quality' => in_array('medium', $pricing->qualities(), true) ? 'medium' : ($pricing->qualities()[0] ?? 'medium'),
+                ],
             ],
             'prefill' => $prefill,
             ...$this->recent($request),
@@ -70,21 +83,47 @@ class GenerationController extends Controller
         $balance = $this->ledger->balance($request->user());
 
         return response()->json([
-            'min' => GenerationResource::money($estimate->minCharge),
-            'max' => GenerationResource::money($estimate->maxCharge),
+            'min' => Nanodollars::toMoney($estimate->minCharge),
+            'max' => Nanodollars::toMoney($estimate->maxCharge),
             'tokens' => [
                 'min' => (array) $estimate->minTokens,
                 'max' => (array) $estimate->maxTokens,
             ],
+            // Pixelforge cost (before our fee) of each token type, min and max, for the breakdown table.
+            'line_costs' => $this->lineCosts($estimate, $pricing->rates),
             // The most each quality could cost at this size, so the page can point to a cheaper option.
             'max_by_quality' => collect($pricing->qualities())->mapWithKeys(fn (string $quality) => [
-                $quality => GenerationResource::money($this->estimator->estimate(
+                $quality => Nanodollars::toMoney($this->estimator->estimate(
                     $request->prompt(), $request->string('size')->toString(), $quality, count($request->referenceImages()), $pricing,
                 )->maxCharge),
             ]),
             'can_afford' => $balance >= $estimate->maxCharge,
-            'short_by' => GenerationResource::money(max(0, $estimate->maxCharge - $balance)),
+            'short_by' => Nanodollars::toMoney(max(0, $estimate->maxCharge - $balance)),
         ]);
+    }
+
+    /**
+     * @return array<string, array{min: array{display: string, exact: string}|null, max: array{display: string, exact: string}|null}>
+     */
+    private function lineCosts(Estimate $estimate, Rates $rates): array
+    {
+        $calculator = app(CostCalculator::class);
+        $only = fn (TokenUsage $usage, string $type): TokenUsage => new TokenUsage(
+            $type === 'inputText' ? $usage->inputText : 0,
+            $type === 'inputImage' ? $usage->inputImage : 0,
+            $type === 'output' ? $usage->output : 0,
+            $type === 'reasoning' ? $usage->reasoning : 0,
+        );
+
+        $lines = [];
+        foreach (['inputText', 'inputImage', 'output', 'reasoning'] as $type) {
+            $lines[$type] = [
+                'min' => Nanodollars::toMoney($calculator->providerCost($only($estimate->minTokens, $type), $rates)),
+                'max' => Nanodollars::toMoney($calculator->providerCost($only($estimate->maxTokens, $type), $rates)),
+            ];
+        }
+
+        return $lines;
     }
 
     public function store(GenerationRequest $request, CreateGeneration $create): RedirectResponse
@@ -103,17 +142,34 @@ class GenerationController extends Controller
     }
 
     /**
-     * The History page. Polls itself while anything is still in progress.
+     * The History page: a compact list with a status filter and totals. Polls while anything is in progress.
      */
     public function index(Request $request): Response
     {
-        $generations = $request->user()->generations()->latest('id')->paginate(12);
+        $filter = in_array($request->query('status'), ['active', 'succeeded', 'failed'], true)
+            ? (string) $request->query('status')
+            : 'all';
+
+        $generations = $request->user()->generations()
+            ->when($filter === 'active', fn ($query) => $query->inProgress())
+            ->when(in_array($filter, ['succeeded', 'failed'], true), fn ($query) => $query->where('status', $filter))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $monthStart = now('UTC')->startOfMonth();
+        $mine = fn () => $request->user()->generations();
 
         return Inertia::render('History', [
             'generations' => GenerationResource::collection($generations),
-            'hasActive' => $request->user()->generations()
-                ->whereIn('status', [GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing])
-                ->exists(),
+            'filter' => $filter,
+            'totals' => [
+                'spent_this_month' => Nanodollars::toMoney((int) $mine()->where('status', GenerationStatus::Succeeded)->where('completed_at', '>=', $monthStart)->sum('charged')),
+                'images' => $mine()->where('status', GenerationStatus::Succeeded)->count(),
+                'failed' => $mine()->where('status', GenerationStatus::Failed)->count(),
+                'in_progress' => $mine()->inProgress()->count(),
+            ],
+            'hasActive' => $mine()->inProgress()->exists(),
         ]);
     }
 
@@ -127,7 +183,7 @@ class GenerationController extends Controller
         return [
             'recent' => GenerationResource::collection($request->user()->generations()->latest('id')->limit(6)->get()),
             'hasActive' => $request->user()->generations()
-                ->whereIn('status', [GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing])
+                ->inProgress()
                 ->exists(),
         ];
     }
@@ -137,7 +193,7 @@ class GenerationController extends Controller
      */
     public function refresh(Request $request, Generation $generation, RefreshGeneration $refresh): RedirectResponse
     {
-        abort_unless($generation->user_id === $request->user()->id, 404);
+        abort_unless($request->user()->can('view', $generation), 404);
 
         try {
             $refresh->handle($generation);

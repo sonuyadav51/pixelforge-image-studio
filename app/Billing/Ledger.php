@@ -24,6 +24,21 @@ final class Ledger
         return (int) CreditLedgerEntry::query()->where('user_id', $user->id)->sum('amount');
     }
 
+    /**
+     * Credit reserved by images still in progress (holds not yet released), in nanodollars.
+     */
+    public function reserved(User $user): int
+    {
+        return (int) -CreditLedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->where('type', LedgerType::Hold)
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')
+                ->from('credit_ledger as released')
+                ->whereColumn('released.generation_id', 'credit_ledger.generation_id')
+                ->where('released.type', LedgerType::Release->value))
+            ->sum('amount');
+    }
+
     public function addCredit(User $user, int $amount, LedgerType $type, string $description): void
     {
         CreditLedgerEntry::create([

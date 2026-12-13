@@ -25,7 +25,7 @@ const model = defineModel<T>({ required: true });
             :title="option.title"
             :class="
                 cn(
-                    'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors select-none hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/50',
+                    'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors select-none hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/50 max-md:py-2.5',
                     model === option.value &&
                         'bg-background text-foreground shadow-sm',
                 )

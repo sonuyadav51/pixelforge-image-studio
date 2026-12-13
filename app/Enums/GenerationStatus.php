@@ -32,6 +32,16 @@ enum GenerationStatus: string
         return $this->rank() === 3;
     }
 
+    /**
+     * Still waiting for a final state (polled, shown with the generating animation).
+     *
+     * @return list<self>
+     */
+    public static function active(): array
+    {
+        return [self::Pending, self::Queued, self::Processing];
+    }
+
     public function canMoveTo(self $next): bool
     {
         return ! $this->isFinal() && $next->rank() > $this->rank();

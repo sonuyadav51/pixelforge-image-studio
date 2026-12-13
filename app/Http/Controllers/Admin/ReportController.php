@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Billing\SpendReport;
+use App\Enums\GenerationStatus;
 use App\Http\Controllers\Controller;
-use App\Http\Resources\GenerationResource;
+use App\Models\Generation;
 use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\PixelforgeError;
+use App\Support\Nanodollars;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,9 +27,9 @@ class ReportController extends Controller
         $perDay = $report->perDay($from, $to);
         $money = fn (array $row) => [
             ...$row,
-            'charged' => GenerationResource::money($row['charged']),
-            'provider_cost' => GenerationResource::money($row['provider_cost']),
-            'profit' => GenerationResource::money($row['profit']),
+            'charged' => Nanodollars::toMoney($row['charged']),
+            'provider_cost' => Nanodollars::toMoney($row['provider_cost']),
+            'profit' => Nanodollars::toMoney($row['profit']),
         ];
 
         return Inertia::render('admin/Report', [
@@ -36,6 +38,8 @@ class ReportController extends Controller
             'to' => $to->toDateString(),
             'perDay' => array_reverse(array_map($money, $perDay)),
             'perUser' => array_map($money, $report->perUser($from, $to)),
+            // Failed images in the same period (free, shown for context next to the paid count).
+            'failedCount' => Generation::query()->where('status', GenerationStatus::Failed)->whereBetween('completed_at', [$from->startOfDay(), $to->endOfDay()])->count(),
             'totals' => $money([
                 'generations' => array_sum(array_column($perDay, 'generations')),
                 'charged' => array_sum(array_column($perDay, 'charged')),
@@ -54,8 +58,8 @@ class ReportController extends Controller
                     'error' => null,
                     'rows' => array_reverse(array_map(fn (array $row) => [
                         ...$row,
-                        'our_cost' => GenerationResource::money($row['our_cost']),
-                        'their_cost' => GenerationResource::money($row['their_cost']),
+                        'our_cost' => Nanodollars::toMoney($row['our_cost']),
+                        'their_cost' => Nanodollars::toMoney($row['their_cost']),
                     ], $rows)),
                 ];
             }),

@@ -38,6 +38,20 @@ final class Nanodollars
     }
 
     /**
+     * The shape the frontend uses for every amount: a short display value and the exact one.
+     *
+     * @param  int<0, 9>  $decimals
+     * @return array{display: string, exact: string}|null
+     */
+    public static function toMoney(?int $nanodollars, int $decimals = 4): ?array
+    {
+        return $nanodollars === null ? null : [
+            'display' => self::format($nanodollars, $decimals),
+            'exact' => '$'.self::toDollars($nanodollars),
+        ];
+    }
+
+    /**
      * A short amount for people to read, such as "$0.0461". Display only: rounds half up.
      * The exact value is always kept in the database and shown on hover.
      *

@@ -6,6 +6,8 @@ use App\Enums\GenerationStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\GenerationFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,6 +104,15 @@ class Generation extends Model
     /**
      * True when there is no way left to show the image: no copy of ours and Pixelforge's link expired.
      */
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inProgress(Builder $query): void
+    {
+        $query->whereIn('status', GenerationStatus::active());
+    }
+
     public function imageHasExpired(): bool
     {
         return $this->image_path === null

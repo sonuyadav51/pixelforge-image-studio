@@ -35,7 +35,7 @@ it('shows the generate page with sizes and qualities from the price list', funct
             ->component('Generate')
             ->where('pricing.sizes', ['1024x1024', '1536x1024', '1024x1536'])
             ->where('pricing.qualities', ['low', 'medium', 'high'])
-            ->where('balance.display', '$2.0000'));
+            ->where('balance.display', '$2.00'));
 });
 
 it('estimates the price range before submitting', function () {
@@ -192,4 +192,33 @@ it('shows your latest images under the composer and polls while any is in progre
         ->assertInertia(fn (Assert $page) => $page
             ->has('recent.data', 6)
             ->where('hasActive', true));
+});
+
+it('filters history by status and shows totals', function () {
+    $user = userWithCredit();
+    Generation::factory()->for($user)->queued()->create(['status' => GenerationStatus::Succeeded, 'charged' => 70_700_000, 'completed_at' => now()]);
+    Generation::factory()->for($user)->create(['status' => GenerationStatus::Failed]);
+    Generation::factory()->for($user)->create(); // pending
+
+    $this->actingAs($user)->get('/history?status=failed')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filter', 'failed')
+            ->has('generations.data', 1)
+            ->where('generations.data.0.status', 'failed')
+            ->where('totals.spent_this_month.exact', '$0.070700000')
+            ->where('totals.images', 1)
+            ->where('totals.failed', 1)
+            ->where('totals.in_progress', 1));
+});
+
+it('shares the credit reserved by images in progress', function () {
+    $generation = heldGeneration(); // holds 86,000,000
+
+    $this->actingAs($generation->user)->get('/history')
+        ->assertInertia(fn (Assert $page) => $page->where('reserved.exact', '$0.086000000'));
+
+    postWebhook(webhookEvent(pixelforgeObject($generation, 'succeeded')))->assertOk();
+
+    $this->actingAs($generation->user)->get('/history')
+        ->assertInertia(fn (Assert $page) => $page->where('reserved.exact', '$0.000000000'));
 });

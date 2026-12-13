@@ -27,10 +27,10 @@ class GenerationResource extends JsonResource
             'size' => $this->size,
             'quality' => $this->quality,
             'reference_images' => $this->reference_images,
-            'estimated_min' => self::money($this->estimated_min_charge),
-            'estimated_max' => self::money($this->estimated_max_charge),
-            'charged' => self::money($this->charged),
-            'provider_cost' => self::money($this->provider_cost),
+            'estimated_min' => Nanodollars::toMoney($this->estimated_min_charge),
+            'estimated_max' => Nanodollars::toMoney($this->estimated_max_charge),
+            'charged' => Nanodollars::toMoney($this->charged),
+            'provider_cost' => Nanodollars::toMoney($this->provider_cost),
             'tokens' => $this->output_tokens === null ? null : [
                 'input_text' => $this->input_text_tokens,
                 'input_image' => $this->input_image_tokens,
@@ -50,21 +50,6 @@ class GenerationResource extends JsonResource
             'created_at' => $this->created_at->toIso8601String(),
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
-        ];
-    }
-
-    /**
-     * @return array{display: string, exact: string}|null
-     */
-    public static function money(?int $nanodollars): ?array
-    {
-        if ($nanodollars === null) {
-            return null;
-        }
-
-        return [
-            'display' => Nanodollars::format($nanodollars),
-            'exact' => '$'.Nanodollars::toDollars($nanodollars),
         ];
     }
 }
