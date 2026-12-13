@@ -50,7 +50,7 @@ it('submits with our uuid as the Idempotency-Key and in metadata', function () {
 });
 
 it('waits for Retry-After when rate limited, then retries with the same key', function () {
-    $this->freezeTime(); // so the wait is measured exactly
+    $this->freezeSecond(); // whole seconds, like the database column, so the wait is exact
     $generation = pendingGeneration();
     Http::fake([CREATE_URL => Http::sequence()
         ->push(...apiError('rate_limit_exceeded', 429, retryAfter: 20))
