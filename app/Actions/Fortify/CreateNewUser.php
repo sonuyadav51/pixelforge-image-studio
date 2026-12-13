@@ -27,6 +27,9 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => 'Please accept the Terms of Service and Privacy Policy to create an account.',
         ])->validate();
 
         $user = User::create([
@@ -34,6 +37,7 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+        $user->forceFill(['terms_accepted_at' => now()])->save();
 
         app(Ledger::class)->addCredit($user, self::WELCOME_CREDIT, LedgerType::Welcome, 'Welcome credit');
 

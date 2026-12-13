@@ -149,3 +149,12 @@ if both the count and the nanodollar cost are equal. `pixelforge:reconcile` prin
 | Cancel a queued generation | New status rank rules in `GenerationStatus`, release the hold in `ApplyGenerationUpdate` |
 | Per-user daily limit | Check in `CreateGeneration::handle` before the hold |
 | Email when an image is ready | Event or notification from `ApplyGenerationUpdate` after the transaction commits |
+
+## 12. Logging (`app/Support/PixelforgeLog.php`, `app/Http/Middleware/AssignRequestId.php`)
+
+Everything that touches Pixelforge or money writes one JSON line to `storage/logs/pixelforge-*.log`:
+`pixelforge.api` (every call with status and duration), `generation.retry_scheduled`, `generation.accepted`,
+`generation.submit_failed`, `webhook.received` (result applied or duplicate), `webhook.rejected_signature`,
+`generation.status`, `generation.charged` (tokens, provider cost, charge, hold) and `generation.failed_free`.
+`AssignRequestId` puts a request id into Laravel Context, so it appears on every line, travels into the queued
+submit job, and is returned to the browser as `X-Request-Id`. To follow one image: search its uuid.

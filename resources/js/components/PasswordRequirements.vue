@@ -12,10 +12,6 @@ const rules = computed(() => [
         met: /[a-z]/.test(props.value) && /[A-Z]/.test(props.value),
     },
     { label: 'A number', met: /\d/.test(props.value) },
-    {
-        label: 'A symbol, like ! ? # or @',
-        met: /[^A-Za-z0-9\s]/.test(props.value),
-    },
 ]);
 </script>
 
@@ -37,7 +33,8 @@ const rules = computed(() => [
             <span class="sr-only">{{ rule.met ? '(done)' : '(missing)' }}</span>
         </li>
         <li class="text-muted-foreground">
-            Passwords found in known data breaches are refused.
+            Symbols are welcome but optional. Your browser's suggested password
+            works. Passwords found in known data breaches are refused.
         </li>
     </ul>
 </template>

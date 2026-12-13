@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Queue;
 
 function registration(string $password, string $email = 'asksonuaa+hardening@gmail.com'): array
 {
-    return ['name' => 'New Person', 'email' => $email, 'password' => $password, 'password_confirmation' => $password];
+    return ['name' => 'New Person', 'email' => $email, 'password' => $password, 'password_confirmation' => $password, 'terms' => '1'];
 }
 
 it('refuses weak passwords at sign up', function (string $password, string $reason) {
@@ -20,8 +20,13 @@ it('refuses weak passwords at sign up', function (string $password, string $reas
     ['alllowercase!1', 'no upper case'],
     ['ALLUPPERCASE!1', 'no lower case'],
     ['NoNumbersHere!', 'no number'],
-    ['NoSymbols1234a', 'no symbol'],
 ]);
+
+it('accepts a long browser generated password without symbols', function () {
+    $this->post('/register', registration('xKq7Bnv3pLm9Tz2W'))->assertSessionHasNoErrors();
+
+    expect(User::count())->toBe(1);
+});
 
 it('accepts a password that meets every rule', function () {
     $this->post('/register', registration('Str0ng!Passw0rd'))->assertSessionHasNoErrors();
@@ -110,4 +115,15 @@ it('caps fake credit purchases at the maximum balance', function () {
     $this->actingAs($user)->post('/credits', ['dollars' => 10])->assertSessionHasNoErrors();
 
     expect(app(Ledger::class)->balance($user))->toBe(20_000_000_000);
+});
+
+it('requires accepting the terms and records when they were accepted', function () {
+    $without = registration('Str0ng!Passw0rd');
+    unset($without['terms']);
+
+    $this->post('/register', $without)->assertSessionHasErrors('terms');
+    expect(User::count())->toBe(0);
+
+    $this->post('/register', registration('Str0ng!Passw0rd'))->assertSessionHasNoErrors();
+    expect(User::sole()->terms_accepted_at)->not->toBeNull();
 });

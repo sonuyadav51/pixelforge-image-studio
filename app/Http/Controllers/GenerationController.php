@@ -73,6 +73,12 @@ class GenerationController extends Controller
                 'min' => (array) $estimate->minTokens,
                 'max' => (array) $estimate->maxTokens,
             ],
+            // The most each quality could cost at this size, so the page can point to a cheaper option.
+            'max_by_quality' => collect($pricing->qualities())->mapWithKeys(fn (string $quality) => [
+                $quality => GenerationResource::money($this->estimator->estimate(
+                    $request->prompt(), $request->string('size')->toString(), $quality, count($request->referenceImages()), $pricing,
+                )->maxCharge),
+            ]),
             'can_afford' => $balance >= $estimate->maxCharge,
             'short_by' => GenerationResource::money(max(0, $estimate->maxCharge - $balance)),
         ]);

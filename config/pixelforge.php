@@ -22,4 +22,7 @@ return [
 
     // How long to cache GET /v1/pricing.
     'pricing_cache_seconds' => 600,
+
+    // Log channel for API calls, retries, webhooks and charges ("null" in tests).
+    'log_channel' => env('PIXELFORGE_LOG_CHANNEL', 'pixelforge'),
 ];

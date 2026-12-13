@@ -3,10 +3,12 @@ import { ref } from 'vue';
 import { Form, Head } from '@inertiajs/vue3';
 import EmailSenderNote from '@/components/EmailSenderNote.vue';
 import InputError from '@/components/InputError.vue';
+import LegalDialog from '@/components/LegalDialog.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import PasswordRequirements from '@/components/PasswordRequirements.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -25,6 +27,8 @@ defineOptions({
 });
 
 const newPassword = ref('');
+const termsAccepted = ref(false);
+const legalDocument = ref<'terms' | 'privacy' | null>(null);
 </script>
 
 <template>
@@ -98,12 +102,47 @@ const newPassword = ref('');
                 <InputError :message="errors.password_confirmation" />
             </div>
 
+            <div class="grid gap-2">
+                <div class="flex items-start gap-3 text-sm">
+                    <Checkbox
+                        id="terms"
+                        name="terms"
+                        class="mt-0.5"
+                        :model-value="termsAccepted"
+                        :tabindex="5"
+                        @update:model-value="termsAccepted = $event === true"
+                    />
+                    <Label
+                        for="terms"
+                        class="cursor-pointer leading-snug font-normal"
+                    >
+                        I agree to the
+                        <button
+                            type="button"
+                            class="font-medium underline underline-offset-4"
+                            @click.prevent="legalDocument = 'terms'"
+                        >
+                            Terms of Service
+                        </button>
+                        and
+                        <button
+                            type="button"
+                            class="font-medium underline underline-offset-4"
+                            @click.prevent="legalDocument = 'privacy'"
+                        >
+                            Privacy Policy
+                        </button>
+                    </Label>
+                </div>
+                <InputError :message="errors.terms" />
+            </div>
+
             <EmailSenderNote what="a link to confirm your email address" />
 
             <Button
                 type="submit"
                 class="mt-2 w-full"
-                tabindex="5"
+                tabindex="6"
                 :disabled="processing"
                 data-test="register-user-button"
             >
@@ -122,4 +161,12 @@ const newPassword = ref('');
             >
         </div>
     </Form>
+
+    <LegalDialog
+        v-if="legalDocument"
+        :open="legalDocument !== null"
+        :document="legalDocument"
+        @update:open="(value) => !value && (legalDocument = null)"
+        @accept="termsAccepted = true"
+    />
 </template>

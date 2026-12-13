@@ -68,6 +68,7 @@ export type Estimate = {
     min: Money;
     max: Money;
     tokens: { min: EstimateTokens; max: EstimateTokens };
+    max_by_quality: Record<string, Money>;
     can_afford: boolean;
     short_by: Money;
 };

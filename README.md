@@ -20,8 +20,8 @@ Built with **Laravel 13, Vue 3, Inertia 3**, Postgres, Pest.
 
 | Feature | Where |
 |---|---|
-| Sign up with email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
-| Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send** | `/generate` |
+| Sign up with Terms of Service and Privacy Policy acceptance (pop-up, recorded), email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
+| Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send**, a token breakdown and cheaper quality suggestions; repeated reference URLs are billed once | `/generate` |
 | History: live status (sending, waiting to retry, queued, processing, succeeded, failed), estimated vs paid, image, token details | `/history` |
 | Webhooks: signature check, dedupe by event id, out-of-order safe | `POST /webhooks/pixelforge` |
 | Polling fallback when webhooks are lost | `pixelforge:poll`, every minute |
@@ -92,8 +92,8 @@ itself if the check fails. Details, diagrams and the server config files: [DEPLO
 
 ## Security
 
-Production-level basics are in place: a strong password policy (12+ characters, mixed case, number, symbol,
-breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
+Production-level basics are in place: a strong password policy (12+ characters, mixed case and a number, symbols optional so browser
+generated passwords work, breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
 every app endpoint, per-user daily caps that protect the shared Pixelforge quota, security headers,
 trusted host and proxy settings, encrypted sessions, dependency audits in CI, nightly verified backups and an
 uptime monitor. The full table is in [DEPLOY.md](DEPLOY.md#security-and-abuse-protection).

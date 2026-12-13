@@ -185,6 +185,26 @@ const tokenRows = computed(() => {
     ];
 });
 
+const cheaperOptions = computed(() => {
+    const e = estimate.value;
+    if (!e?.max_by_quality) {
+        return [];
+    }
+    const qualities = props.pricing?.qualities ?? [];
+    const current = qualities.indexOf(form.quality);
+
+    // Lower qualities than the selected one, cheapest last (the list is ordered low to high).
+    return qualities
+        .slice(0, Math.max(current, 0))
+        .reverse()
+        .filter((quality) => e.max_by_quality[quality])
+        .map((quality) => ({
+            quality,
+            label: quality.charAt(0).toUpperCase() + quality.slice(1),
+            max: e.max_by_quality[quality],
+        }));
+});
+
 const formatTokens = (min: number, max: number): string =>
     min === max
         ? min.toLocaleString()
@@ -367,6 +387,31 @@ const canSubmit = computed(
                             never more than
                             <strong><Amount :money="estimate.max" /></strong>.
                             Failed images cost nothing.
+                        </p>
+
+                        <p
+                            v-if="cheaperOptions.length"
+                            class="mt-3 rounded-md bg-muted/60 px-3 py-2 text-xs"
+                        >
+                            Want to spend less?
+                            <template
+                                v-for="(option, index) in cheaperOptions"
+                                :key="option.quality"
+                            >
+                                <button
+                                    type="button"
+                                    class="font-medium underline underline-offset-4"
+                                    @click="form.quality = option.quality"
+                                >
+                                    {{ option.label }}
+                                </button>
+                                costs at most {{ option.max.display
+                                }}{{
+                                    index < cheaperOptions.length - 1
+                                        ? ','
+                                        : '.'
+                                }}
+                            </template>
                         </p>
 
                         <table class="mt-4 w-full text-xs">

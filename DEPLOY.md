@@ -108,7 +108,7 @@ behind the proxy.
 
 | Layer | What is in place |
 |---|---|
-| Passwords | 12 to 128 characters, upper and lower case, a number and a symbol, and in production not found in known breaches (Have I Been Pwned, k-anonymity). A live checklist on sign up, reset and change password. Two-factor authentication and passkeys available in Settings |
+| Passwords | 12 to 128 characters, upper and lower case and a number (symbols optional, so browser generated passwords work), and in production not found in known breaches (Have I Been Pwned, k-anonymity). A live checklist on sign up, reset and change password. Two-factor authentication and passkeys available in Settings |
 | Login | 5 attempts per minute per email and IP, then locked out (Fortify) |
 | Email | Sign up requires a verified email before generating; verification and reset links are signed and expire; resend limited to 6 per minute |
 | Sign up and password reset | 5 sign ups and 5 reset emails per hour per IP (`ThrottleAuthForms`) |
@@ -130,7 +130,13 @@ behind the proxy.
   left) every 30 minutes; GitHub emails on failure.
 - **Self-healing**: systemd restarts the app server if it crashes, Supervisor restarts the workers, a failed deploy
   rolls back by itself.
-- **Logs**: Laravel daily logs (14 days), Caddy JSON access log (rotated), `journalctl -u promptedit`.
+- **Logs**: a dedicated **Pixelforge log** (`storage/logs/pixelforge-YYYY-MM-DD.log`, JSON lines, 30 days) with one entry per
+  API call (endpoint, status, duration, rate limit left, error code), submit retry, webhook (event id, type, result:
+  applied, duplicate or unknown), status change and charge (tokens, provider cost, charge, hold), plus rejected
+  webhook signatures. Every request gets an id (`X-Request-Id` header), which Laravel Context adds to every log
+  line and carries into the queued jobs the request starts. Secrets are never logged. Also: Laravel daily logs
+  (14 days), Caddy JSON access log (rotated), `journalctl -u promptedit`.
+  Example: `jq -c 'select(.message=="generation.charged")' storage/logs/pixelforge-*.log`
 
 ## Operating it
 

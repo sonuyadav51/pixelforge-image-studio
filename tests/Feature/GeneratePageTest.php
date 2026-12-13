@@ -130,6 +130,7 @@ it('gives new users welcome credit', function () {
         'email' => 'asksonuaa+welcome@gmail.com',
         'password' => 'Str0ng!Passw0rd',
         'password_confirmation' => 'Str0ng!Passw0rd',
+        'terms' => '1',
     ]);
 
     expect(app(Ledger::class)->balance(User::sole()))->toBe(2_000_000_000);
@@ -153,7 +154,32 @@ it('emails a verification link on sign up', function () {
         'email' => 'asksonuaa+verify@gmail.com',
         'password' => 'Str0ng!Passw0rd',
         'password_confirmation' => 'Str0ng!Passw0rd',
+        'terms' => '1',
     ])->assertRedirect();
 
     Notification::assertSentTo(User::sole(), VerifyEmail::class);
+});
+
+it('bills a repeated reference image only once', function () {
+    $user = userWithCredit();
+
+    $this->actingAs($user)->post('/generations', [
+        'prompt' => 'A lighthouse',
+        'size' => '1024x1024',
+        'quality' => 'low',
+        'reference_images' => ['https://example.com/a.png', ' https://example.com/a.png ', 'https://example.com/b.png'],
+    ])->assertRedirect('/history');
+
+    expect(Generation::sole()->reference_images)->toBe(['https://example.com/a.png', 'https://example.com/b.png']);
+});
+
+it('shows the most each quality could cost, to point at cheaper options', function () {
+    $this->actingAs(userWithCredit())
+        ->postJson('/estimate', ['prompt' => str_repeat('a', 400), 'size' => '1536x1024', 'quality' => 'high', 'reference_images' => []])
+        ->assertOk()
+        // high: 115 x 5 + 6,450 x 40 + 8,000 x 12.50 = $0.358575, +25% = $0.448218750
+        ->assertJsonPath('max_by_quality.high.exact', '$0.448218750')
+        // medium: 115 x 5 + 1,650 x 40 + 2,000 x 12.50 = $0.091575, +25% = $0.114468750
+        ->assertJsonPath('max_by_quality.medium.exact', '$0.114468750')
+        ->assertJsonStructure(['max_by_quality' => ['low', 'medium', 'high']]);
 });

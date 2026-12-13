@@ -3,6 +3,7 @@
 namespace App\Pixelforge;
 
 use App\Pricing\PricingTable;
+use App\Support\PixelforgeLog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -19,7 +20,7 @@ class PixelforgeClient
     {
         /** @var array{rates: array<string, string>, tokens: array<string, mixed>} $pricing */
         $pricing = Cache::remember('pixelforge.pricing', config('pixelforge.pricing_cache_seconds'), function (): array {
-            return $this->send(fn (PendingRequest $http) => $http->get('/pricing'));
+            return $this->send('GET /pricing', fn (PendingRequest $http) => $http->get('/pricing'));
         });
 
         return PricingTable::fromApi($pricing);
@@ -31,7 +32,7 @@ class PixelforgeClient
      */
     public function createGeneration(array $parameters, string $idempotencyKey): array
     {
-        return $this->send(fn (PendingRequest $http) => $http
+        return $this->send('POST /generations', fn (PendingRequest $http) => $http
             ->withHeader('Idempotency-Key', $idempotencyKey)
             ->post('/generations', $parameters));
     }
@@ -41,7 +42,7 @@ class PixelforgeClient
      */
     public function getGeneration(string $id): array
     {
-        return $this->send(fn (PendingRequest $http) => $http->get('/generations/'.urlencode($id)));
+        return $this->send('GET /generations/{id}', fn (PendingRequest $http) => $http->get('/generations/'.urlencode($id)));
     }
 
     /**
@@ -51,7 +52,7 @@ class PixelforgeClient
      */
     public function usage(string $startDate, string $endDate): array
     {
-        $response = $this->send(fn (PendingRequest $http) => $http->get('/usage', [
+        $response = $this->send('GET /usage', fn (PendingRequest $http) => $http->get('/usage', [
             'start_date' => $startDate,
             'end_date' => $endDate,
         ]));
@@ -64,10 +65,11 @@ class PixelforgeClient
     }
 
     /**
+     * @param  string  $endpoint  For the log, e.g. "POST /generations". Never contains secrets.
      * @param  callable(PendingRequest): Response  $request
      * @return array<string, mixed>
      */
-    private function send(callable $request): array
+    private function send(string $endpoint, callable $request): array
     {
         $http = Http::baseUrl((string) config('pixelforge.base_url'))
             ->withToken((string) config('pixelforge.api_key'))
@@ -75,15 +77,30 @@ class PixelforgeClient
             ->connectTimeout(5)
             ->timeout(20);
 
+        $started = hrtime(true);
+
         try {
             $response = $request($http);
         } catch (ConnectionException $e) {
+            PixelforgeLog::warning('pixelforge.api', ['endpoint' => $endpoint, 'error_code' => 'connection_error', 'duration_ms' => self::since($started)]);
+
             throw new PixelforgeError('connection_error', 'Could not reach Pixelforge: '.$e->getMessage());
         }
 
+        $log = [
+            'endpoint' => $endpoint,
+            'status' => $response->status(),
+            'duration_ms' => self::since($started),
+            'rate_limit_remaining' => $response->header('X-RateLimit-Remaining') ?: null,
+        ];
+
         if ($response->successful()) {
+            PixelforgeLog::info('pixelforge.api', [...$log, 'idempotent_replayed' => $response->header('Idempotent-Replayed') === 'true']);
+
             return (array) $response->json();
         }
+
+        PixelforgeLog::warning('pixelforge.api', [...$log, 'error_code' => $response->json('error.code'), 'retry_after' => $response->header('Retry-After') ?: null]);
 
         $retryAfter = $response->header('Retry-After');
 
@@ -93,5 +110,10 @@ class PixelforgeClient
             httpStatus: $response->status(),
             retryAfter: is_numeric($retryAfter) ? (int) $retryAfter : null,
         );
+    }
+
+    private static function since(int $started): int
+    {
+        return intdiv(hrtime(true) - $started, 1_000_000);
     }
 }
