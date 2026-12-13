@@ -97,8 +97,9 @@ itself if the check fails. Details, diagrams and the server config files: [DEPLO
 Production-level basics are in place: a strong password policy (12+ characters, mixed case and a number, symbols optional so browser
 generated passwords work, breached passwords refused) with a live checklist, login lockout, rate limits on sign up, password reset and
 every app endpoint, per-user daily caps that protect the shared Pixelforge quota, security headers,
-trusted host and proxy settings, encrypted sessions, dependency audits in CI, nightly verified backups and an
-uptime monitor. The full table is in [DEPLOY.md](DEPLOY.md#security-and-abuse-protection).
+trusted host and proxy settings, encrypted sessions, dependency audits in CI, nightly backups and an
+uptime monitor, a shared Pixelforge request and daily budget for all users together, and anonymised
+account deletion that keeps billing records. The full table is in [DEPLOY.md](DEPLOY.md#security-and-abuse-protection).
 
 ## Decisions
 
@@ -176,3 +177,7 @@ something is in progress). Simpler and sturdier than websockets at this size.
 4. Real payments (Stripe) on top of the same ledger, plus a per-user history of credit movements.
 5. Websockets (Laravel Reverb) for instant status updates, and a "cancel" for queued generations.
 6. Rate limit per user on generation creation tied to their plan.
+7. Off-server backups (an R2 bucket with a lifecycle rule) and a weekly automatic test restore with an alert.
+8. Run the queue worker and scheduler as hardened systemd units (same limits as the web process) and make
+   releases read-only to the runtime user.
+9. A strict script Content-Security-Policy with nonces.

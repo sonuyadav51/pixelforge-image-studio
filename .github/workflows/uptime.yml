@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Health endpoint
-        run: curl -fsS --retry 3 --retry-delay 10 --max-time 15 -o /dev/null https://promptedit.sonuyadav.in/up
+        run: curl -fsS --retry 3 --retry-delay 10 --max-time 15 -o /dev/null https://promptedit.sonuyadav.in/health
 
       - name: Login page renders
         run: curl -fsS --retry 3 --retry-delay 10 --max-time 15 https://promptedit.sonuyadav.in/login | grep -q "Pixelforge Studio"

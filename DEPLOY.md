@@ -58,15 +58,21 @@ be removed completely with one script.
 
 1. **CI** (`ci.yml`, the same checks that run on every pull request): Pint, PHPStan level 7, all Pest tests,
    frontend format, lint and type check, build, no em or en dashes. Deploy only starts if all of it passes.
-2. **Build** on the runner: `npm ci && npm run build`, then `composer install --no-dev --optimize-autoloader`.
-3. **Package** a tarball (no tests, no `.git`, no `node_modules`, no `.env`, no storage).
-4. **Upload** over SSH to `releases/<run number>-<commit sha>/`.
-5. **Release** with `deploy/release.sh` on the server:
-   link `shared/.env` and `shared/storage` → `php artisan migrate --force` → `php artisan optimize` →
-   switch `current` with an atomic `mv -T` → restart the app server, queue worker and scheduler →
-   health check `/up` (15 tries). **If the health check fails, it switches back to the previous release by itself**
-   and the workflow fails. Old releases are pruned (5 kept).
-6. **Smoke test** over the public internet: `https://promptedit.sonuyadav.in/up`.
+2. **Build** job (no secrets): `npm ci && npm run build`, then `composer install --no-dev --optimize-autoloader`,
+   package a tarball (no tests, no `.git`, no `node_modules`, no `.env`, no storage) and upload it as an artifact.
+3. **Deploy** job (a separate job: no checkout, no package installs, so no third-party install script ever runs
+   next to the SSH key): download the artifact and upload it over SSH to `releases/<run number>-<commit sha>/`.
+4. **Release** with `deploy/release.sh` on the server: link `shared/.env` and `shared/storage`, then
+   `php artisan migrate --force` and `php artisan optimize` (a failure here leaves the old release serving), then
+   switch `current` with an atomic `mv -T`, restart the app server, queue worker and scheduler, check that both
+   workers are `RUNNING` and that `/health` (database, cache and storage) answers within 15 tries.
+   **Any failure after the switch, including a failed restart, switches back to the previous release** (an `ERR`
+   trap) and fails the workflow. Healthy releases are recorded in `releases.log`; old ones are pruned (5 kept).
+5. **Smoke test** over the public internet: `https://promptedit.sonuyadav.in/health`. If it fails, the workflow
+   runs `rollback.sh` too.
+
+All actions are pinned to commit SHAs, secrets reach steps only through `env`, the key file is deleted at the end,
+and the deploy key is `restrict`ed in `authorized_keys` (no port forwarding, no terminal).
 
 Deploys never run in parallel (`concurrency: deploy-production`). GitHub shows each one under the
 **production** environment with its URL.
@@ -76,11 +82,11 @@ Repository secrets used by the workflow: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_S
 ### Rollback
 
 ```bash
-ssh promptedit@<server> 'bash /var/www/promptedit/current/deploy/rollback.sh'          # previous release
+ssh promptedit@<server> 'bash /var/www/promptedit/current/deploy/rollback.sh'          # previous healthy release
 ssh promptedit@<server> 'bash /var/www/promptedit/current/deploy/rollback.sh <release>' # a specific one
 ```
 
-Migrations are not reversed by a rollback, so migrations are written to be backward compatible (add columns,
+The order comes from `releases.log`, so rolling back twice keeps going back. Migrations are not reversed by a rollback, so migrations are written to be backward compatible (add columns,
 don't rename or drop in the same release).
 
 ## Production configuration
@@ -111,25 +117,28 @@ behind the proxy.
 | Passwords | 12 to 128 characters, upper and lower case and a number (symbols optional, so browser generated passwords work), and in production not found in known breaches (Have I Been Pwned, k-anonymity). A live checklist on sign up, reset and change password. Two-factor authentication and passkeys available in Settings |
 | Login | 5 attempts per minute per email and IP, then locked out (Fortify) |
 | Email | Sign up requires a verified email before generating; verification and reset links are signed and expire; resend limited to 6 per minute |
-| Sign up and password reset | 5 sign ups and 5 reset emails per hour per IP (`ThrottleAuthForms`) |
+| Sign up and password reset | 5 sign ups and 5 reset emails per hour per IP (`ThrottleAuthForms`); "forgot password" gives the same answer for unknown emails, so it cannot reveal who has an account |
 | App endpoints | Per user: 10 generations per minute and 60 per hour, 120 estimates per minute, 20 "Check now" per minute, 5 credit purchases per minute; 240 requests per minute overall; webhooks 600 per minute per IP |
-| Provider quota | Pixelforge allows 500 generations per day for the whole account, so each user may create 30 per UTC day and fake credit balances are capped at $50 |
+| Provider quota | Pixelforge allows 60 requests a minute and 500 generations a day for the whole account. The app keeps its own budget for all users together: 50 requests a minute (background checks 25, so submits always have room), 400 generations a day, and 30 per user per day; "Check now" never calls Pixelforge for finished images; fake credit balances are capped at $50 |
 | Webhooks | HMAC-SHA256 over the raw body, constant-time compare, 5 minute replay window, outside the session and CSRF stack |
 | Headers | HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, CSP `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'` |
-| Hosts and proxies | Only the `APP_URL` host is accepted (no Host header injection in reset links); `X-Forwarded-*` trusted from 127.0.0.1 only |
-| Sessions | Encrypted, `Secure` and `HttpOnly` cookies, stored in the database, CSRF on every form |
+| Hosts and proxies | Only the exact `APP_URL` host is accepted, no subdomains (no Host header injection in reset links); `X-Forwarded-*` trusted from 127.0.0.1 only |
+| Sessions | Encrypted (`SESSION_ENCRYPT=true`), `Secure` and `HttpOnly` cookies, stored in the database, CSRF on every form |
 | Secrets | Only in `shared/.env` (mode 600) and GitHub encrypted secrets; never in git or logs; the access log drops auth and cookie headers |
-| Dependencies | `composer audit` and `npm audit` in CI on every pull request and deploy; Dependabot for updates |
-| Server | Own user and process, `MemoryMax`, `NoNewPrivileges`, `ProtectSystem`, sudo limited to restarting its own services, SSH keys only, firewall open on 22, 80 and 443 only |
+| Dependencies | `composer audit` and `npm audit` in CI on every pull request and deploy; Dependabot for Composer, npm and GitHub Actions; actions pinned to commit SHAs |
+| Server | Own user, database and processes; the web process (systemd) also has `MemoryMax`, `NoNewPrivileges`, `ProtectSystem` and `PrivateTmp` (the queue worker and scheduler run under Supervisor as the same unprivileged user, without those extra limits); sudo limited to restarting its own services; SSH keys only, deploy key restricted; firewall open on 22, 80 and 443 only |
+| Accounts | "Delete account" anonymises: personal data, passkeys, prompts and images go, money records stay (so reconciliation keeps matching) and the same email gets no second welcome credit |
 
 ## Backups and monitoring
 
-- **Backups**: `deploy/server/backup.sh` runs nightly at 02:15 UTC (`pg_dump` custom format), checks the dump is
-  readable with `pg_restore --list`, keeps 14 days. Restore: `pg_restore --clean -d promptedit <file>`.
-- **Uptime**: `.github/workflows/uptime.yml` checks `/up`, the login page and the TLS certificate (at least 14 days
+- **Backups**: `deploy/server/backup.sh` runs nightly at 02:15 UTC (`pg_dump` custom format), checks that the dump
+  can be read with `pg_restore --list` (a format check, not a full test restore), keeps 14 days, on the same server.
+  Restore: `pg_restore --clean -d promptedit <file>`. X  "What I would do next".
+- **Uptime**: `.github/workflows/uptime.yml` checks `/health` (database, cache, storage), the login page and the TLS certificate (at least 14 days
   left) every 30 minutes; GitHub emails on failure.
-- **Self-healing**: systemd restarts the app server if it crashes, Supervisor restarts the workers, a failed deploy
-  rolls back by itself.
+- **Self-healing**: systemd restarts the app server if it crashes, Supervisor restarts the workers, a deploy that
+  fails after the switch (restart, workers, health check or public smoke test) rolls back by itself. The poller
+  re-queues submit jobs that were lost and skips generations that keep failing to poll.
 - **Logs**: a dedicated **Pixelforge log** (`storage/logs/pixelforge-YYYY-MM-DD.log`, JSON lines, 30 days) with one entry per
   API call (endpoint, status, duration, rate limit left, error code), submit retry, webhook (event id, type, result:
   applied, duplicate or unknown), status change and charge (tokens, provider cost, charge, hold), plus rejected
