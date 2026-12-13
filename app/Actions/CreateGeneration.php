@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Pixelforge\PixelforgeClient;
 use App\Pricing\Estimator;
 use App\Support\Nanodollars;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -33,12 +34,14 @@ final readonly class CreateGeneration
      */
     public function handle(User $user, string $prompt, string $size, string $quality, array $referenceImages = []): Generation
     {
-        $this->ensureUnderDailyLimit($user);
-
         // Priced on the server, from the live price list. Never trust a price from the browser.
         $estimate = $this->estimator->estimate($prompt, $size, $quality, count($referenceImages), $this->pixelforge->pricing());
 
-        $generation = DB::transaction(function () use ($user, $prompt, $size, $quality, $referenceImages, $estimate): Generation {
+        // The daily caps are counted and the new row created under one lock, so parallel requests
+        // cannot all pass the check at once.
+        $generation = Cache::lock('generation-caps', 10)->block(5, fn (): Generation => DB::transaction(function () use ($user, $prompt, $size, $quality, $referenceImages, $estimate): Generation {
+            $this->ensureUnderDailyLimits($user);
+
             $generation = $user->generations()->create([
                 'uuid' => (string) Str::uuid(),
                 'status' => GenerationStatus::Pending,
@@ -57,7 +60,7 @@ final readonly class CreateGeneration
             }
 
             return $generation;
-        });
+        }));
 
         // Dispatched after the transaction, so the worker always finds the saved row.
         SubmitGeneration::dispatch($generation);
@@ -66,18 +69,26 @@ final readonly class CreateGeneration
     }
 
     /**
-     * A per-user cap per UTC day, so one account cannot use up the shared Pixelforge quota.
+     * Pixelforge allows 500 generations per UTC day for the whole account. Each user gets a share,
+     * and the app as a whole stops below 500 so nobody can use it all up.
      *
      * @throws ValidationException
      */
-    private function ensureUnderDailyLimit(User $user): void
+    private function ensureUnderDailyLimits(User $user): void
     {
-        $limit = (int) config('pixelforge.user_daily_limit');
-        $today = $user->generations()->where('created_at', '>=', now('UTC')->startOfDay())->count();
+        $since = now('UTC')->startOfDay();
+        $userLimit = (int) config('pixelforge.user_daily_limit');
+        $appLimit = (int) config('pixelforge.app_daily_limit');
 
-        if ($today >= $limit) {
+        if ($user->generations()->where('created_at', '>=', $since)->count() >= $userLimit) {
             throw ValidationException::withMessages([
-                'daily_limit' => "You have reached today's limit of {$limit} images. Nothing was charged. The limit resets at midnight UTC.",
+                'daily_limit' => "You have reached today's limit of {$userLimit} images. Nothing was charged. The limit resets at midnight UTC.",
+            ]);
+        }
+
+        if (Generation::query()->where('created_at', '>=', $since)->count() >= $appLimit) {
+            throw ValidationException::withMessages([
+                'daily_limit' => 'This demo has reached its image limit for today. Nothing was charged. Please try again after midnight UTC.',
             ]);
         }
     }

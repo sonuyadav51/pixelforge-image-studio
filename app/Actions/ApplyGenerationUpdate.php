@@ -43,6 +43,20 @@ final readonly class ApplyGenerationUpdate
             $locked = Generation::query()->lockForUpdate()->findOrFail($generation->id);
             $next = GenerationStatus::from($object['status']);
 
+            // We gave up on the submit (it timed out) but Pixelforge did create it: a signed event
+            // with our uuid proves it, so bring it back instead of leaving a billed image "free".
+            if ($locked->status === GenerationStatus::Failed && $locked->pixelforge_id === null && $next !== GenerationStatus::Failed) {
+                PixelforgeLog::warning('generation.revived', ['generation' => $locked->uuid, 'previous_error' => $locked->error_code, 'to' => $next->value]);
+                $locked->forceFill([
+                    'status' => GenerationStatus::Pending,
+                    'error_code' => null,
+                    'error_message' => null,
+                    'provider_cost' => null,
+                    'charged' => null,
+                    'completed_at' => null,
+                ]);
+            }
+
             // Fill in what we learn when Pixelforge accepts it, whatever order events come in.
             $locked->pixelforge_id ??= $object['id'];
             $locked->rates ??= $object['rates'] ?? null;
@@ -58,7 +72,7 @@ final readonly class ApplyGenerationUpdate
 
                 match ($next) {
                     GenerationStatus::Succeeded => $this->succeed($locked, $object),
-                    GenerationStatus::Failed => $this->fail($locked, $object['error']['code'] ?? 'unknown', $object['error']['message'] ?? 'The generation failed.', $object['completed_at'] ?? null),
+                    GenerationStatus::Failed => $this->fail($locked, $object['error']['code'] ?? 'unknown', self::providerFailureMessage($object['error'] ?? []), $object['completed_at'] ?? null),
                     default => null,
                 };
             } elseif ($locked->status === GenerationStatus::Succeeded && $next === GenerationStatus::Succeeded) {
@@ -81,7 +95,9 @@ final readonly class ApplyGenerationUpdate
         return DB::transaction(function () use ($generation, $code, $message): Generation {
             $locked = Generation::query()->lockForUpdate()->findOrFail($generation->id);
 
-            if ($locked->status->canMoveTo(GenerationStatus::Failed)) {
+            // Only a generation Pixelforge has not accepted. Once it is queued or processing,
+            // only Pixelforge's own events may finish it.
+            if ($locked->status === GenerationStatus::Pending) {
                 $locked->status = GenerationStatus::Failed;
                 $locked->retry_reason = null;
                 $locked->next_retry_at = null;
@@ -145,6 +161,20 @@ final readonly class ApplyGenerationUpdate
 
         PixelforgeLog::info('generation.failed_free', ['generation' => $generation->uuid, 'error_code' => $code]);
         $this->ledger->releaseHold($generation);
+    }
+
+    /**
+     * Our own words for a failure reported by Pixelforge ("our side" in their message means theirs).
+     *
+     * @param  array<string, mixed>  $error
+     */
+    private static function providerFailureMessage(array $error): string
+    {
+        return match ($error['code'] ?? null) {
+            'generation_failed' => 'Pixelforge could not make an image from this prompt. You were not charged. Try rewording it.',
+            'internal_error' => 'Pixelforge had an internal error while making this image. You were not charged. Trying again usually works.',
+            default => 'Pixelforge could not finish this image. You were not charged. Please try again.',
+        };
     }
 
     private static function time(?string $value): ?CarbonImmutable

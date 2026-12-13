@@ -36,6 +36,12 @@ class PixelforgeWebhookController extends Controller
         $result = DB::transaction(function () use ($event, $object, $isGenerationEvent, $request, $apply): string {
             $generation = $isGenerationEvent ? Generation::findForPixelforgeObject($object) : null;
 
+            // Lock the generation first. Inserting the event takes a key-share lock on it (foreign key),
+            // and taking FOR UPDATE afterwards could deadlock with another event for the same generation.
+            if ($generation !== null) {
+                Generation::query()->lockForUpdate()->find($generation->id);
+            }
+
             // Returns 0 when this event id was stored before: a duplicate delivery.
             $inserted = WebhookEvent::query()->insertOrIgnore([
                 'event_id' => $event['id'],

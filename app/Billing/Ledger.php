@@ -76,7 +76,13 @@ final class Ledger
             ->where('type', LedgerType::Hold)
             ->value('amount');
 
-        if ($hold !== null) {
+        $alreadyReleased = CreditLedgerEntry::query()
+            ->where('generation_id', $generation->id)
+            ->where('type', LedgerType::Release)
+            ->exists();
+
+        // Idempotent: a generation revived after a local failure has its hold back already.
+        if ($hold !== null && ! $alreadyReleased) {
             $this->record($generation, LedgerType::Release, -(int) $hold, 'Reservation released');
         }
     }

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Actions\DeleteAccount;
 use App\Billing\Ledger;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
@@ -39,7 +40,11 @@ class CreateNewUser implements CreatesNewUsers
         ]);
         $user->forceFill(['terms_accepted_at' => now()])->save();
 
-        app(Ledger::class)->addCredit($user, self::WELCOME_CREDIT, LedgerType::Welcome, 'Welcome credit');
+        // No second welcome credit for an email that already had an account and deleted it.
+        $returning = User::onlyTrashed()->where('deleted_email_hash', DeleteAccount::emailHash($input['email']))->exists();
+        if (! $returning) {
+            app(Ledger::class)->addCredit($user, self::WELCOME_CREDIT, LedgerType::Welcome, 'Welcome credit');
+        }
 
         return $user;
     }

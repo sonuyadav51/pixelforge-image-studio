@@ -10,7 +10,7 @@ use RuntimeException;
 final class PixelforgeError extends RuntimeException
 {
     /** Codes that mean "nothing was created, try the same request again later". */
-    private const RETRYABLE = ['rate_limit_exceeded', 'concurrency_limit_exceeded', 'overloaded', 'server_error', 'connection_error'];
+    private const RETRYABLE = ['rate_limit_exceeded', 'concurrency_limit_exceeded', 'overloaded', 'server_error', 'connection_error', 'local_rate_limited'];
 
     public function __construct(
         public readonly string $errorCode,

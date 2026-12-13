@@ -32,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $error_code
  * @property string|null $error_message
  * @property int $submit_attempts
+ * @property bool $submit_outcome_unknown
+ * @property int $poll_failures
  * @property string|null $retry_reason
  * @property CarbonImmutable|null $next_retry_at
  * @property string|null $image_url
@@ -61,6 +63,8 @@ class Generation extends Model
             'estimated_max_charge' => 'integer',
             'provider_cost' => 'integer',
             'charged' => 'integer',
+            'submit_outcome_unknown' => 'boolean',
+            'poll_failures' => 'integer',
             'next_retry_at' => 'datetime',
             'image_url_expires_at' => 'datetime',
             'provider_created_at' => 'datetime',
@@ -75,7 +79,8 @@ class Generation extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        // Include anonymised (soft deleted) users: their money records stay in reports.
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**

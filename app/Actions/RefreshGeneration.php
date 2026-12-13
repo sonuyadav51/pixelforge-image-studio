@@ -18,7 +18,8 @@ final readonly class RefreshGeneration
 
     public function handle(Generation $generation): Generation
     {
-        if ($generation->pixelforge_id === null) {
+        // Nothing to ask: not accepted yet, or already final (a final state never changes).
+        if ($generation->pixelforge_id === null || $generation->status->isFinal()) {
             return $generation;
         }
 

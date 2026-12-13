@@ -11,6 +11,7 @@ use App\Http\Resources\GenerationResource;
 use App\Models\Generation;
 use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\PixelforgeError;
+use App\Pixelforge\PricingUnavailable;
 use App\Pricing\Estimator;
 use App\Support\Nanodollars;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +40,7 @@ class GenerationController extends Controller
 
         try {
             $pricing = $this->pixelforge->pricing();
-        } catch (PixelforgeError) {
+        } catch (PricingUnavailable) {
             return Inertia::render('Generate', ['pricing' => null, 'prefill' => $prefill, ...$this->recent($request)]);
         }
 
