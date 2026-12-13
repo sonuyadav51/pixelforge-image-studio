@@ -23,12 +23,19 @@ jobs:
   review:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    env:
+      HAS_CLAUDE_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Skip when no Claude secret is set
+        if: env.HAS_CLAUDE_SECRET != 'true'
+        run: echo "Add the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN repo secret to turn on Claude review."
+
       - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE_SECRET == 'true'
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -50,6 +57,8 @@ jobs:
       contains(github.event.comment.body, '@claude') &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
+    env:
+      HAS_CLAUDE_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -60,7 +69,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Skip when no Claude secret is set
+        if: env.HAS_CLAUDE_SECRET != 'true'
+        run: echo "Add the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN repo secret to turn on Claude review."
+
       - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CLAUDE_SECRET == 'true'
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
