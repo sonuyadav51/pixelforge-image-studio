@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => '/generate',
 
     /*
     |--------------------------------------------------------------------------
@@ -163,7 +163,7 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
-        Features::emailVerification(),
+        // Features::emailVerification(), (off: the demo has no mail server)
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

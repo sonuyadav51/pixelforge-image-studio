@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Pixelforge\PixelforgeError;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,6 +29,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Pixelforge unreachable while validating or pricing: explain instead of a 500 page.
+        $exceptions->render(function (PixelforgeError $error, Request $request) {
+            $message = 'Pixelforge is not responding right now, so we cannot price or send images. Nothing was charged. Please try again in a minute.';
+
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json(['message' => $message, 'code' => $error->errorCode], 503);
+            }
+
+            Inertia\Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+            return back();
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

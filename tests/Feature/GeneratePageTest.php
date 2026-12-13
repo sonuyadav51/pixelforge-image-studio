@@ -1,0 +1,134 @@
+<?php
+
+use App\Billing\Ledger;
+use App\Enums\GenerationStatus;
+use App\Enums\LedgerType;
+use App\Jobs\SubmitGeneration;
+use App\Models\Generation;
+use App\Models\User;
+use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    fakePricing();
+    Queue::fake();
+});
+
+function userWithCredit(int $nanodollars = 2_000_000_000): User
+{
+    $user = User::factory()->create();
+    app(Ledger::class)->addCredit($user, $nanodollars, LedgerType::Purchase, 'Test');
+
+    return $user;
+}
+
+it('redirects guests to the login page', function () {
+    $this->get('/generate')->assertRedirect('/login');
+});
+
+it('shows the generate page with sizes and qualities from the price list', function () {
+    $this->actingAs(userWithCredit())->get('/generate')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Generate')
+            ->where('pricing.sizes', ['1024x1024', '1536x1024', '1024x1536'])
+            ->where('pricing.qualities', ['low', 'medium', 'high'])
+            ->where('balance.display', '$2.0000'));
+});
+
+it('estimates the price range before submitting', function () {
+    $this->actingAs(userWithCredit())
+        ->postJson('/estimate', ['prompt' => str_repeat('a', 400), 'size' => '1536x1024', 'quality' => 'high', 'reference_images' => ['https://example.com/a.png', 'https://example.com/b.png']])
+        ->assertOk()
+        // Docs worked example: max provider cost $0.373875, plus 25%.
+        ->assertJsonPath('max.exact', '$0.467343750')
+        ->assertJsonPath('tokens.max.inputText', 115)
+        ->assertJsonPath('can_afford', true);
+});
+
+it('creates a pending generation, holds the maximum and queues the submit', function () {
+    $user = userWithCredit();
+
+    $this->actingAs($user)->post('/generations', [
+        'prompt' => 'A lighthouse at dawn',
+        'size' => '1024x1024',
+        'quality' => 'low',
+        'reference_images' => [],
+    ])->assertRedirect('/history');
+
+    $generation = Generation::sole();
+    expect($generation->status)->toBe(GenerationStatus::Pending)
+        ->and($generation->estimated_max_charge)->toBeGreaterThan(0)
+        ->and(app(Ledger::class)->balance($user))->toBe(2_000_000_000 - $generation->estimated_max_charge);
+    Queue::assertPushed(SubmitGeneration::class, fn ($job) => $job->generation->is($generation));
+});
+
+it('refuses to generate when the balance cannot cover the maximum', function () {
+    $user = userWithCredit(10_000_000); // $0.01
+
+    $this->actingAs($user)->post('/generations', [
+        'prompt' => 'A lighthouse at dawn',
+        'size' => '1536x1024',
+        'quality' => 'high',
+    ])->assertSessionHasErrors('balance');
+
+    expect(Generation::count())->toBe(0)
+        ->and(app(Ledger::class)->balance($user))->toBe(10_000_000);
+    Queue::assertNothingPushed();
+});
+
+it('validates input with the same rules as Pixelforge', function () {
+    $this->actingAs(userWithCredit())->post('/generations', [
+        'prompt' => str_repeat('a', 4001),
+        'size' => '512x512',
+        'quality' => 'ultra',
+        'reference_images' => ['ftp://example.com/a.png', 'b', 'c', 'd', 'e'],
+    ])->assertSessionHasErrors(['prompt', 'size', 'quality', 'reference_images', 'reference_images.0']);
+});
+
+it('prefills the form when trying a failed generation again', function () {
+    $user = userWithCredit();
+    $failed = Generation::factory()->for($user)->create(['status' => GenerationStatus::Failed, 'prompt' => 'Try me again', 'quality' => 'high']);
+
+    $this->actingAs($user)->get('/generate?from='.$failed->id)
+        ->assertInertia(fn (Assert $page) => $page->where('prefill.prompt', 'Try me again')->where('prefill.quality', 'high'));
+});
+
+it('shows only your own generations in history', function () {
+    $user = userWithCredit();
+    Generation::factory()->for($user)->create(['prompt' => 'mine']);
+    Generation::factory()->create(['prompt' => 'someone else']);
+
+    $this->actingAs($user)->get('/history')
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('History')
+            ->has('generations.data', 1)
+            ->where('generations.data.0.prompt', 'mine')
+            ->where('hasActive', true));
+});
+
+it('does not let you refresh someone else\'s generation', function () {
+    $other = Generation::factory()->queued()->create();
+
+    $this->actingAs(userWithCredit())->post("/generations/{$other->id}/refresh")->assertNotFound();
+});
+
+it('adds fake credit packs', function () {
+    $user = userWithCredit(0);
+
+    $this->actingAs($user)->post('/credits', ['dollars' => 10])->assertRedirect();
+    $this->actingAs($user)->post('/credits', ['dollars' => 1000])->assertSessionHasErrors('dollars');
+
+    expect(app(Ledger::class)->balance($user))->toBe(10_000_000_000);
+});
+
+it('gives new users welcome credit', function () {
+    $this->post('/register', [
+        'name' => 'New Person',
+        'email' => 'asksonuaa+welcome@gmail.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    expect(app(Ledger::class)->balance(User::sole()))->toBe(2_000_000_000);
+});
