@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -64,6 +65,8 @@ class GenerationController extends Controller
                     'tokens_per_reference_image' => $pricing->tokensPerReferenceImage,
                     'default_size' => $pricing->sizes()[0] ?? '1024x1024',
                     'default_quality' => in_array('medium', $pricing->qualities(), true) ? 'medium' : ($pricing->qualities()[0] ?? 'medium'),
+                    'upload_max_kilobytes' => (int) config('pixelforge.reference_uploads.max_kilobytes'),
+                    'uploads_base_url' => rtrim(Storage::disk((string) config('pixelforge.reference_uploads.disk'))->url(''), '/').'/',
                 ],
             ],
             'prefill' => $prefill,

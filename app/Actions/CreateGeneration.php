@@ -6,6 +6,7 @@ use App\Billing\Ledger;
 use App\Enums\GenerationStatus;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
+use App\Models\ReferenceUpload;
 use App\Models\User;
 use App\Pixelforge\PixelforgeClient;
 use App\Pricing\Estimator;
@@ -61,6 +62,9 @@ final readonly class CreateGeneration
 
             return $generation;
         }));
+
+        // Uploaded reference images that are now part of a generation are kept (not pruned).
+        ReferenceUpload::query()->where('user_id', $user->id)->whereIn('url', $referenceImages)->whereNull('used_at')->update(['used_at' => now()]);
 
         // Dispatched after the transaction, so the worker always finds the saved row.
         SubmitGeneration::dispatch($generation);

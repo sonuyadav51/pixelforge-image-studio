@@ -83,6 +83,9 @@ class AppServiceProvider extends ServiceProvider
         // "Check now" calls Pixelforge (60 requests per minute for the whole account).
         RateLimiter::for('refresh', fn (Request $request) => Limit::perMinute(20)->by($byUserOrIp($request)));
 
+        // Image uploads (each is decoded and re-encoded, so they cost CPU and storage).
+        RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)->by($byUserOrIp($request)));
+
         RateLimiter::for('credits', fn (Request $request) => Limit::perMinute(5)->by($byUserOrIp($request)));
 
         // Pixelforge retries and duplicates on purpose; the signature check runs first and is cheap.

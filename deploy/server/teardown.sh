@@ -17,6 +17,11 @@ sudo rm -f /root/promptedit-db-password
 sudo rm -rf /var/www/promptedit /var/log/caddy/promptedit.access.log* /var/log/supervisor/promptedit-*.log
 sudo userdel -r promptedit || true
 
+# Cloudflare R2 (uploaded reference images), from a machine logged in with Wrangler:
+#   remove the domain, empty the bucket, delete the bucket:
+#   npx wrangler r2 bucket domain remove pixelforge-studio-uploads --domain promptedit-uploads.sonuyadav.in
+#   (empty the bucket in the dashboard or with an S3 client), then: npx wrangler r2 bucket delete pixelforge-studio-uploads
+#   and delete the R2 API token "pixelforge-studio-uploads" in the dashboard (R2, Manage API tokens).
 # Finally: delete the Cloudflare DNS record "promptedit", the GitHub deploy secrets,
 # and revoke the production Pixelforge API key.
 echo "promptedit removed from this server."

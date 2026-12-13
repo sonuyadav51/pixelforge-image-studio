@@ -22,7 +22,7 @@ Built with **Laravel 13, Vue 3, Inertia 3**, Postgres, Pest.
 | Feature | Where |
 |---|---|
 | Sign up with Terms of Service and Privacy Policy acceptance (pop-up, recorded), email verification, log in, password reset, two-factor authentication, passkeys (Laravel Fortify). Emails come from **no-reply@mail.shopiagents.com** (Amazon SES) | `/register`, `/login` |
-| Generate: prompt, size, quality, up to 4 reference image URLs, **live price range before you send**, a token breakdown and cheaper quality suggestions; repeated reference URLs are billed once | `/generate` |
+| Generate: prompt, size, quality, up to 4 reference images (paste a link or **upload a file**, stored on Cloudflare R2 after validation and re-encoding), **live price range before you send**, a token breakdown and cheaper quality suggestions; repeated reference URLs are billed once | `/generate` |
 | In-app image preview (large view, previous and next with arrow keys, download); images are copied to our own storage after success, so they never expire | `/generate`, `/history` |
 | History: live status (sending, waiting to retry, queued, processing, succeeded, failed), estimated vs paid, image, token details | `/history` |
 | Webhooks: signature check, dedupe by event id, out-of-order safe | `POST /webhooks/pixelforge` |

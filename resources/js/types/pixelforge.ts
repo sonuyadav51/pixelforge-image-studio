@@ -64,6 +64,8 @@ export type Pricing = {
         tokens_per_reference_image: number;
         default_size: string;
         default_quality: string;
+        upload_max_kilobytes: number;
+        uploads_base_url: string;
     };
 };
 

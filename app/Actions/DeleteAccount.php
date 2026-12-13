@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\ReferenceUpload;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +22,7 @@ final class DeleteAccount
     public function handle(User $user): void
     {
         $paths = $user->generations()->whereNotNull('image_path')->pluck('image_path')->all();
+        $uploads = ReferenceUpload::query()->where('user_id', $user->id)->get(['id', 'disk', 'path']);
 
         DB::transaction(function () use ($user): void {
             $user->generations()->update([
@@ -30,6 +32,7 @@ final class DeleteAccount
                 'image_path' => null,
             ]);
 
+            ReferenceUpload::query()->where('user_id', $user->id)->delete();
             DB::table('passkeys')->where('user_id', $user->id)->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
 
@@ -50,6 +53,7 @@ final class DeleteAccount
         });
 
         Storage::disk('local')->delete($paths);
+        $uploads->each(fn (ReferenceUpload $upload) => Storage::disk($upload->disk)->delete($upload->path));
     }
 
     public static function emailHash(string $email): string
