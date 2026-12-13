@@ -1,0 +1,102 @@
+name: Deploy
+
+# Every push to main: run the full CI, then build a release and ship it to the server.
+# The server switches releases atomically and rolls back by itself if the health check fails.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to promptedit.sonuyadav.in
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://promptedit.sonuyadav.in
+    env:
+      RELEASE_ID: ${{ github.run_number }}-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # Wayfinder generates the TypeScript route helpers during the build, so PHP must be ready first.
+      - name: Install PHP dependencies (dev, for the build)
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Production PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Package release
+        run: |
+          rm -f .env
+          tar --exclude=./node_modules --exclude=./.git --exclude=./tests --exclude=./.github \
+              --exclude=./.claude --exclude=./storage --exclude=./database/database.sqlite \
+              -czf "$RUNNER_TEMP/release.tgz" .
+          ls -lh "$RUNNER_TEMP/release.tgz"
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<CONFIG
+          Host production
+            HostName ${{ secrets.DEPLOY_HOST }}
+            User ${{ secrets.DEPLOY_USER }}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+          CONFIG
+
+      - name: Upload and unpack
+        run: |
+          scp "$RUNNER_TEMP/release.tgz" production:/tmp/promptedit-$RELEASE_ID.tgz
+          ssh production "set -e
+            mkdir -p /var/www/promptedit/releases/$RELEASE_ID
+            tar -xzf /tmp/promptedit-$RELEASE_ID.tgz -C /var/www/promptedit/releases/$RELEASE_ID
+            rm /tmp/promptedit-$RELEASE_ID.tgz"
+
+      - name: Release (migrate, switch, restart, health check)
+        run: ssh production "bash /var/www/promptedit/releases/$RELEASE_ID/deploy/release.sh $RELEASE_ID"
+
+      - name: Smoke test over HTTPS
+        run: |
+          for i in 1 2 3 4 5; do
+            curl -fsS -o /dev/null --max-time 10 https://promptedit.sonuyadav.in/up && exit 0
+            sleep 3
+          done
+          echo "Public health check failed" >&2
+          exit 1
