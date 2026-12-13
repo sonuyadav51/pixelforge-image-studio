@@ -16,7 +16,7 @@ class GenerationImageController extends Controller
 {
     public function __invoke(Request $request, Generation $generation): Response|RedirectResponse
     {
-        abort_unless($generation->user_id === $request->user()->id, 404);
+        abort_unless($request->user()->can('view', $generation), 404);
 
         $filename = 'pixelforge-'.$generation->id.'.png';
 

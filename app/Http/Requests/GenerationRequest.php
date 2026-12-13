@@ -13,6 +13,10 @@ use Illuminate\Validation\Rule;
  */
 class GenerationRequest extends FormRequest
 {
+    public const MAX_PROMPT_CHARACTERS = 4000;
+
+    public const MAX_REFERENCE_IMAGES = 4;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -38,10 +42,10 @@ class GenerationRequest extends FormRequest
         $pricing = app(PixelforgeClient::class)->pricing();
 
         return [
-            'prompt' => [$this->isEstimate() ? 'nullable' : 'required', 'string', 'max:4000'],
+            'prompt' => [$this->isEstimate() ? 'nullable' : 'required', 'string', 'max:'.self::MAX_PROMPT_CHARACTERS],
             'size' => ['required', Rule::in($pricing->sizes())],
             'quality' => ['required', Rule::in($pricing->qualities())],
-            'reference_images' => ['array', 'max:4'],
+            'reference_images' => ['array', 'max:'.self::MAX_REFERENCE_IMAGES],
             'reference_images.*' => ['required', 'url:http,https', 'max:2048'],
         ];
     }

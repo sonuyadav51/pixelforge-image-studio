@@ -22,6 +22,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             balance: Money | null;
+            reserved: Money | null;
             creditPacks: number[];
             mailFrom: string;
             [key: string]: unknown;

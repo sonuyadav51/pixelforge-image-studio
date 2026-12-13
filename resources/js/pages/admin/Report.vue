@@ -34,6 +34,7 @@ defineProps<{
     perDay: (Totals & { date: string })[];
     perUser: (Totals & { user: string; email: string })[];
     reconciliation?: { error: string | null; rows: ReconciliationRow[] };
+    failedCount: number;
 }>();
 
 const ranges = [7, 30, 90];
@@ -72,9 +73,12 @@ const ranges = [7, 30, 90];
         <!-- Totals -->
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-xl border bg-card p-4">
-                <p class="text-xs text-muted-foreground">Images</p>
+                <p class="text-xs text-muted-foreground">Paid images</p>
                 <p class="mt-1 text-2xl font-semibold tabular-nums">
                     {{ totals.generations }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    {{ failedCount }} failed (free)
                 </p>
             </div>
             <div class="rounded-xl border bg-card p-4">
@@ -200,7 +204,7 @@ const ranges = [7, 30, 90];
                             <tr class="border-b">
                                 <th class="p-3 font-medium">Day</th>
                                 <th class="p-3 text-right font-medium">
-                                    Images
+                                    Paid images
                                 </th>
                                 <th class="p-3 text-right font-medium">
                                     Charged
@@ -253,7 +257,7 @@ const ranges = [7, 30, 90];
                             <tr class="border-b">
                                 <th class="p-3 font-medium">User</th>
                                 <th class="p-3 text-right font-medium">
-                                    Images
+                                    Paid images
                                 </th>
                                 <th class="p-3 text-right font-medium">
                                     Charged

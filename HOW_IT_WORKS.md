@@ -5,7 +5,7 @@ A walk through the code in the order things happen. Each section names the file 
 ## 1. The life of one image
 
 ```
-User clicks "Generate image"
+User clicks "Generate"
   GenerationController@store        validates (GenerationRequest), calls CreateGeneration
   CreateGeneration                  prices it, saves status "pending", holds the max, queues the job
   SubmitGeneration (queued job)     POST /v1/generations with Idempotency-Key = our uuid
@@ -104,15 +104,18 @@ the same `RefreshGeneration`.
 
 ## 8. Pages (`resources/js/pages`)
 
-- **`Generate.vue`**: a `useForm` for the fields and a debounced `useHttp` call to `POST /estimate` on every
-  change, so the server computes the range. Choice cards for size and quality, up to 4 URL fields, test keyword
-  buttons, cost panel with a token breakdown, and a bottom bar with balance and the Generate button (disabled
-  if you cannot afford the maximum).
-- **`History.vue`**: cards from `GenerationResource`. `usePoll(3000)` reloads only `generations`, `hasActive`
-  and `balance`, and stops when nothing is in progress.
-- **`GenerationCard.vue`**: one sentence for "what is happening now" for every status (including the retry
-  countdown), estimated vs paid, "Check now" and "Try again".
-- **`admin/Report.vue`**: totals, per day, per user, and a deferred "Check against Pixelforge" table.
+- **`Generate.vue`**: one composer card (prompt, size and quality, reference images, live price, Generate
+  button) and the latest images below. The price comes from `composables/useEstimate.ts`: a debounced
+  `POST /estimate`, and when the input is invalid it clears the price and returns the field errors, so a stale
+  price is never shown. `CostDetails.vue` shows tokens and Pixelforge cost per token type (priced on the server)
+  and cheaper qualities; `TestKeywords.vue` adds Pixelforge's test keywords. Limits (4,000 characters, 4
+  reference images, tokens per image) come from the server in the `pricing.limits` prop.
+- **`History.vue`**: totals (spent this month, images, failed, in progress), filter tabs (`?status=`) and a
+  compact row per image with a thumbnail that opens the preview.
+- Both pages poll with `usePoll(3000)` (only their own props plus `balance` and `reserved`) and stop when
+  nothing is in progress.
+- **`lib/generationStatus.ts`**: the one place that defines each status on screen (word, colour, icon) and the
+  sentence a card shows. `StatusBadge`, `GenerationCard`, `GeneratingPlaceholder` and History all use it.
 
 Amounts come from the server as `{display: "$0.0707", exact: "$0.070700000"}`; `Amount.vue` shows the first
 and puts the second in a tooltip. The browser never does money maths.

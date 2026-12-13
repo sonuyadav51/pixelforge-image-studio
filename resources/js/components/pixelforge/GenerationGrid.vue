@@ -10,11 +10,22 @@ const props = defineProps<{ generations: Generation[] }>();
 const viewable = computed(() =>
     props.generations.filter((generation) => generation.image_url),
 );
-const previewIndex = ref<number | null>(null);
+// Keyed by generation id, so a live update cannot swap the image that is open.
+const previewId = ref<number | null>(null);
+const previewIndex = computed({
+    get: () => {
+        const index = viewable.value.findIndex((g) => g.id === previewId.value);
+
+        return index === -1 ? null : index;
+    },
+    set: (index: number | null) => {
+        previewId.value =
+            index === null ? null : (viewable.value[index]?.id ?? null);
+    },
+});
 
 function openPreview(generation: Generation): void {
-    const index = viewable.value.findIndex((item) => item.id === generation.id);
-    previewIndex.value = index === -1 ? null : index;
+    previewId.value = generation.id;
 }
 </script>
 

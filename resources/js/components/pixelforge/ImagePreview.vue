@@ -112,6 +112,14 @@ onKeyStroke('ArrowRight', () => open.value && go(1));
                             <dd class="font-semibold">
                                 <Amount :money="current.charged" />
                             </dd>
+                            <dd
+                                v-if="current.provider_cost"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Pixelforge
+                                <Amount :money="current.provider_cost" /> + our
+                                fee
+                            </dd>
                         </div>
                         <div>
                             <dt class="text-xs text-muted-foreground">
@@ -157,9 +165,6 @@ onKeyStroke('ArrowRight', () => open.value && go(1));
                                 ><Download /> Download</a
                             >
                         </Button>
-                        <Button variant="outline" @click="open = false"
-                            >Close</Button
-                        >
                     </div>
                     <p
                         v-if="items.length > 1"

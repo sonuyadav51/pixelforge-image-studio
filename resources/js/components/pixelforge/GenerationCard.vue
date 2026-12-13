@@ -13,6 +13,7 @@ import Amount from '@/components/pixelforge/Amount.vue';
 import GeneratingPlaceholder from '@/components/pixelforge/GeneratingPlaceholder.vue';
 import StatusBadge from '@/components/pixelforge/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { isActive, statusSentence } from '@/lib/generationStatus';
 import { dateTime, fromNow } from '@/lib/time';
 import { generate } from '@/routes';
 import { refresh } from '@/routes/generations';
@@ -27,40 +28,8 @@ const checking = ref(false);
 const showDetails = ref(false);
 const imageLoaded = ref(false);
 
-const inProgress = computed(() =>
-    ['pending', 'queued', 'processing'].includes(g.value.status),
-);
-
-/** One plain sentence: what is happening now and what happens next. */
-const statusLine = computed(() => {
-    switch (g.value.status) {
-        case 'pending':
-            if (g.value.retry_reason && g.value.next_retry_at) {
-                const at = new Date(g.value.next_retry_at).getTime();
-                const wait =
-                    at > now.value.getTime()
-                        ? fromNow(g.value.next_retry_at, now.value.getTime())
-                        : 'now';
-
-                return `${g.value.retry_reason} Next try ${wait}.`;
-            }
-
-            return 'Sending to Pixelforge...';
-        case 'queued':
-            return "In Pixelforge's queue. It usually starts within a few seconds.";
-        case 'processing':
-            return g.value.prompt.toLowerCase().includes('[slow]')
-                ? 'Generating. Slow mode takes 60 to 90 seconds.'
-                : 'Generating. This usually takes 5 to 30 seconds.';
-        case 'succeeded':
-            return g.value.image_expired
-                ? 'Done. The image link expired after 24 hours.'
-                : 'Done.';
-        default:
-            return g.value.error_message ?? 'This image failed.';
-    }
-});
-
+const inProgress = computed(() => isActive(g.value));
+const sentence = computed(() => statusSentence(g.value, now.value.getTime()));
 const sizeLabel = computed(() => g.value.size.replace('x', ' x '));
 
 function checkNow(): void {
@@ -78,9 +47,12 @@ function checkNow(): void {
 
 <template>
     <article class="flex flex-col overflow-hidden rounded-xl border bg-card">
-        <!-- Image area -->
+        <!-- Image area: square while there is (or will be) an image, short when it failed -->
         <div
-            class="relative flex aspect-square items-center justify-center bg-muted/60"
+            :class="[
+                'relative flex items-center justify-center bg-muted/60',
+                g.status === 'failed' ? 'h-28' : 'aspect-square',
+            ]"
         >
             <button
                 v-if="g.image_url"
@@ -102,7 +74,7 @@ function checkNow(): void {
                     @load="imageLoaded = true"
                 />
                 <span
-                    class="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                    class="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100"
                 >
                     <Maximize2 class="size-3.5" /> View
                 </span>
@@ -110,9 +82,9 @@ function checkNow(): void {
             <GeneratingPlaceholder v-else-if="inProgress" :generation="g" />
             <div
                 v-else-if="g.status === 'failed'"
-                class="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground"
+                class="flex items-center gap-2 px-4 text-sm text-muted-foreground"
             >
-                <CircleAlert class="size-8 text-red-500" />
+                <CircleAlert class="size-5 shrink-0 text-red-500" />
                 No image. You were not charged.
             </div>
             <div
@@ -123,7 +95,8 @@ function checkNow(): void {
                 Image link expired
             </div>
 
-            <div class="absolute top-2 left-2">
+            <!-- Top right: the image's own caption sits at the top left -->
+            <div class="absolute top-2 right-2">
                 <StatusBadge :status="g.status" :retrying="!!g.retry_reason" />
             </div>
         </div>
@@ -153,7 +126,7 @@ function checkNow(): void {
                 "
                 role="status"
             >
-                {{ statusLine }}
+                {{ sentence }}
             </p>
 
             <!-- Money -->
@@ -177,45 +150,56 @@ function checkNow(): void {
                             >$0.00 (free)</template
                         >
                         <span v-else class="font-normal text-muted-foreground"
-                            >When ready</span
+                            >At most
+                            <Amount :money="g.estimated_max" /> (reserved)</span
                         >
                     </dd>
                 </div>
             </dl>
 
             <button
-                v-if="g.tokens"
+                v-if="g.tokens || g.status === 'failed'"
                 type="button"
                 class="self-start text-xs text-muted-foreground underline underline-offset-4"
                 @click="showDetails = !showDetails"
             >
-                {{ showDetails ? 'Hide' : 'Show' }} token details
+                {{ showDetails ? 'Hide' : 'Show' }} details
             </button>
             <dl
-                v-if="showDetails && g.tokens"
+                v-if="showDetails"
                 class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs"
             >
-                <dt class="text-muted-foreground">Prompt text</dt>
-                <dd class="text-right tabular-nums">
-                    {{ g.tokens.input_text.toLocaleString() }}
-                </dd>
-                <dt class="text-muted-foreground">Reference images</dt>
-                <dd class="text-right tabular-nums">
-                    {{ g.tokens.input_image.toLocaleString() }}
-                </dd>
-                <dt class="text-muted-foreground">Image output</dt>
-                <dd class="text-right tabular-nums">
-                    {{ g.tokens.output.toLocaleString() }}
-                </dd>
-                <dt class="text-muted-foreground">Reasoning</dt>
-                <dd class="text-right tabular-nums">
-                    {{ g.tokens.reasoning.toLocaleString() }}
-                </dd>
-                <dt class="text-muted-foreground">Pixelforge cost</dt>
-                <dd class="text-right"><Amount :money="g.provider_cost" /></dd>
+                <template v-if="g.tokens">
+                    <dt class="text-muted-foreground">Prompt text</dt>
+                    <dd class="text-right tabular-nums">
+                        {{ g.tokens.input_text.toLocaleString() }}
+                    </dd>
+                    <dt class="text-muted-foreground">Reference images</dt>
+                    <dd class="text-right tabular-nums">
+                        {{ g.tokens.input_image.toLocaleString() }}
+                    </dd>
+                    <dt class="text-muted-foreground">Image output</dt>
+                    <dd class="text-right tabular-nums">
+                        {{ g.tokens.output.toLocaleString() }}
+                    </dd>
+                    <dt class="text-muted-foreground">Reasoning</dt>
+                    <dd class="text-right tabular-nums">
+                        {{ g.tokens.reasoning.toLocaleString() }}
+                    </dd>
+                    <dt class="text-muted-foreground">Pixelforge cost</dt>
+                    <dd class="text-right">
+                        <Amount :money="g.provider_cost" />
+                    </dd>
+                </template>
+                <template v-if="g.error_code">
+                    <dt class="text-muted-foreground">Error code</dt>
+                    <dd class="truncate text-right font-mono">
+                        {{ g.error_code }}
+                    </dd>
+                </template>
                 <dt class="text-muted-foreground">Pixelforge id</dt>
                 <dd class="truncate text-right font-mono">
-                    {{ g.pixelforge_id }}
+                    {{ g.pixelforge_id ?? 'not assigned' }}
                 </dd>
             </dl>
 

@@ -15,9 +15,10 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { store } from '@/routes/credits';
+import { buyCreditsOpen } from '@/lib/buyCredits';
 
 const page = usePage();
-const open = ref(false);
+const open = buyCreditsOpen;
 const pack = ref<string>(String(page.props.creditPacks[1] ?? 10));
 const processing = ref(false);
 
@@ -46,6 +47,16 @@ function buy(): void {
         <div class="mt-1 text-lg font-semibold">
             <Amount :money="page.props.balance" />
         </div>
+        <p
+            v-if="
+                page.props.reserved &&
+                page.props.reserved.exact !== '$0.000000000'
+            "
+            class="text-xs text-muted-foreground"
+        >
+            <Amount :money="page.props.reserved" /> reserved for images in
+            progress, refunded down to the actual cost when they finish.
+        </p>
         <Button
             variant="outline"
             size="sm"
@@ -72,7 +83,7 @@ function buy(): void {
                     page.props.creditPacks.map((dollars) => ({
                         value: String(dollars),
                         label: `$${dollars}.00`,
-                        hint: `About ${Math.floor(dollars / 0.07)} medium images`,
+                        hint: `Roughly ${Math.floor(dollars / 0.07)} medium square images`,
                     }))
                 "
             />

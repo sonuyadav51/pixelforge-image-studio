@@ -137,6 +137,12 @@ const legalDocument = ref<'terms' | 'privacy' | null>(null);
                 <InputError :message="errors.terms" />
             </div>
 
+            <p class="text-center text-xs text-muted-foreground">
+                New accounts get
+                <strong class="text-foreground">$2 of free credit</strong>,
+                enough for dozens of test images.
+            </p>
+
             <EmailSenderNote what="a link to confirm your email address" />
 
             <Button

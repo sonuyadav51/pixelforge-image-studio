@@ -57,6 +57,14 @@ export type Pricing = {
     output_tokens: Record<string, Record<string, number>>;
     reasoning_tokens: Record<string, { min: number; max: number }>;
     markup_percent: number;
+    limits: {
+        max_prompt_characters: number;
+        max_reference_images: number;
+        characters_per_text_token: number;
+        tokens_per_reference_image: number;
+        default_size: string;
+        default_quality: string;
+    };
 };
 
 type EstimateTokens = {
@@ -71,6 +79,10 @@ export type Estimate = {
     max: Money;
     tokens: { min: EstimateTokens; max: EstimateTokens };
     max_by_quality: Record<string, Money>;
+    line_costs: Record<
+        'inputText' | 'inputImage' | 'output' | 'reasoning',
+        { min: Money; max: Money }
+    >;
     can_afford: boolean;
     short_by: Money;
 };
