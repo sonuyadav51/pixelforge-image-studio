@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Billing\Ledger;
+use App\Http\Controllers\CreditController;
+use App\Http\Resources\GenerationResource;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,6 +44,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'balance' => fn () => $request->user() ? GenerationResource::money(app(Ledger::class)->balance($request->user())) : null,
+            'creditPacks' => CreditController::PACKS,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

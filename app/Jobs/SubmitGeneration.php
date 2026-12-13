@@ -9,6 +9,7 @@ use App\Pixelforge\PixelforgeClient;
 use App\Pixelforge\PixelforgeError;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -54,6 +55,11 @@ class SubmitGeneration implements ShouldQueue
                 $this->retryLater($generation, $error);
 
                 return;
+            }
+
+            if (in_array($error->errorCode, ['invalid_api_key', 'idempotency_key_reused'], true)) {
+                // Our bug or our configuration, never the user's fault: make it loud.
+                Log::error('Pixelforge rejected our request', ['generation' => $generation->uuid, 'code' => $error->errorCode]);
             }
 
             $apply->failBeforeAcceptance($generation, $error->errorCode, self::explain($error));

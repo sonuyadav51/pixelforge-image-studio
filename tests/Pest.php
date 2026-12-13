@@ -5,6 +5,7 @@ use App\Enums\LedgerType;
 use App\Models\Generation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -113,4 +114,16 @@ function postWebhook(array $event, ?string $secret = TEST_WEBHOOK_SECRET, ?int $
         'HTTP_PIXELFORGE_DELIVERY_ATTEMPT' => '1',
         'HTTP_PIXELFORGE_SIGNATURE' => "t={$timestamp},v1={$signature}",
     ], content: $body);
+}
+
+/**
+ * Answer GET /v1/pricing with the published price list.
+ */
+function fakePricing(): void
+{
+    Http::fake([
+        'https://pixelforge.promptedit.dev/v1/pricing' => Http::response(
+            json_decode((string) file_get_contents(__DIR__.'/Fixtures/pricing.json'), true),
+        ),
+    ]);
 }

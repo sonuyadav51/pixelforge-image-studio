@@ -45,14 +45,22 @@ class PixelforgeClient
     }
 
     /**
-     * @return array<string, mixed>
+     * What Pixelforge billed this API key per UTC day (the day each generation completed).
+     *
+     * @return list<array{date: string, generations: int, cost_usd: string}>
      */
     public function usage(string $startDate, string $endDate): array
     {
-        return $this->send(fn (PendingRequest $http) => $http->get('/usage', [
+        $response = $this->send(fn (PendingRequest $http) => $http->get('/usage', [
             'start_date' => $startDate,
             'end_date' => $endDate,
         ]));
+
+        return array_values(array_map(fn (array $day): array => [
+            'date' => (string) $day['date'],
+            'generations' => (int) $day['generations'],
+            'cost_usd' => (string) $day['cost_usd'],
+        ], (array) ($response['data'] ?? [])));
     }
 
     /**
