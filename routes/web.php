@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\GenerationImageController;
+use App\Http\Controllers\ReferenceUploadController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/generate')->name('home');
@@ -17,6 +18,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('history', [GenerationController::class, 'index'])->name('history');
     Route::get('generations/{generation}/image', GenerationImageController::class)->name('generations.image');
     Route::post('generations/{generation}/refresh', [GenerationController::class, 'refresh'])->middleware('throttle:refresh')->name('generations.refresh');
+
+    Route::post('reference-images', [ReferenceUploadController::class, 'store'])->middleware('throttle:uploads')->name('reference-images.store');
+    Route::delete('reference-images/{uuid}', [ReferenceUploadController::class, 'destroy'])->middleware('throttle:uploads')->name('reference-images.destroy');
 
     Route::post('credits', [CreditController::class, 'store'])->middleware('throttle:credits')->name('credits.store');
 });

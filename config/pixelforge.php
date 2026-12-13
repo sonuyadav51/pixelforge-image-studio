@@ -29,6 +29,17 @@ return [
     // Fake "Buy credits" cannot take a balance above this many dollars.
     'max_balance_dollars' => (int) env('MAX_BALANCE_DOLLARS', 50),
 
+    // Uploaded reference images: where they go ("r2" in production, "public" locally) and their limits.
+    'reference_uploads' => [
+        'disk' => env('REFERENCE_UPLOADS_DISK', 'public'),
+        'max_kilobytes' => 5120,
+        'min_pixels' => 64,
+        'max_pixels' => 4096,
+        'per_user_per_day' => 30,
+        // Uploads never used in a generation are deleted after this many hours.
+        'unused_retention_hours' => 24,
+    ],
+
     // How long to cache GET /v1/pricing.
     'pricing_cache_seconds' => 600,
 

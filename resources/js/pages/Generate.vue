@@ -260,7 +260,8 @@ onKeyStroke('Enter', (event) => {
                     class="grid gap-2 border-t px-4 py-3"
                 >
                     <p class="text-xs text-muted-foreground">
-                        Reference images guide the style. Each one adds
+                        Reference images guide the style: paste a link or upload
+                        a file. Each one adds
                         {{ limits?.tokens_per_reference_image }} input tokens.
                     </p>
                     <ReferenceImageField
@@ -269,6 +270,8 @@ onKeyStroke('Enter', (event) => {
                         v-model="form.reference_images[index]"
                         :position="index + 1"
                         :error="errorFor(`reference_images.${index}`)"
+                        :max-kilobytes="limits?.upload_max_kilobytes ?? 5120"
+                        :uploads-base-url="limits?.uploads_base_url ?? ''"
                         @remove="removeReference(index)"
                     />
                 </div>

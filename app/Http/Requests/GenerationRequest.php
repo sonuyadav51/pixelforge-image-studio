@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Models\ReferenceUpload;
 use App\Pixelforge\PixelforgeClient;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The same rules Pixelforge applies, so we never send a request it would reject.
@@ -48,6 +51,33 @@ class GenerationRequest extends FormRequest
             'reference_images' => ['array', 'max:'.self::MAX_REFERENCE_IMAGES],
             'reference_images.*' => ['required', 'url:http,https', 'max:2048'],
         ];
+    }
+
+    /**
+     * Uploaded images live on our own storage domain: only the user who uploaded one may use it.
+     *
+     * @return array<int, \Closure>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $base = rtrim(Storage::disk((string) config('pixelforge.reference_uploads.disk'))->url(''), '/').'/';
+
+            foreach ((array) $this->input('reference_images', []) as $index => $url) {
+                if (! is_string($url) || ! str_starts_with($url, $base)) {
+                    continue;
+                }
+
+                $owned = ReferenceUpload::query()
+                    ->where('url', $url)
+                    ->where('user_id', $this->user()?->id)
+                    ->exists();
+
+                if (! $owned) {
+                    $validator->errors()->add("reference_images.{$index}", 'This uploaded image was not found in your account. Upload it again.');
+                }
+            }
+        }];
     }
 
     /**

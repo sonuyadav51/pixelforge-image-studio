@@ -173,3 +173,25 @@ runs hourly as a safety net. Deleting an account deletes its files.
 
 On screen: cards show `GeneratingPlaceholder` while waiting (real stages, elapsed time, no fake percentage),
 reveal the image from blurred to sharp when it loads, and open `ImagePreview` (in-app viewer) on click.
+
+## 14. Uploaded reference images (`app/Actions/StoreReferenceImage.php`, Cloudflare R2)
+
+Most people do not have an image URL, so a reference image can be a pasted link or an upload. Uploads go
+through our server to a dedicated **Cloudflare R2 bucket** (`pixelforge-studio-uploads`) and are served from
+our own domain (`promptedit-uploads.sonuyadav.in`), which is the URL we send to Pixelforge.
+
+Layers of protection:
+1. `ReferenceImageRequest`: a real file, at most 5 MB, extension **and** detected content type PNG, JPEG or WebP
+   (SVG, HTML, PDF and everything else refused). The browser checks type and size first for a fast answer.
+2. `StoreReferenceImage` reads the image header itself (`getimagesize`) and refuses anything outside 64 to 4,096
+   pixels per side **before decoding** (no decompression bombs).
+3. It decodes and **re-encodes** the pixels with GD: EXIF and other metadata (GPS, camera, comments) are dropped,
+   and anything hidden in the file (for example PHP code appended to a PNG) does not survive.
+4. Random file names (`reference-images/YYYY/MM/{uuid}.png`), fixed content type, `Content-Disposition: inline`,
+   long cache headers. The R2 key can only write to this bucket and only from the server's IP.
+5. Each upload is recorded against its owner (`reference_uploads`). Using another user's uploaded URL in a
+   generation is refused. 10 uploads a minute and 30 a day per user.
+6. Uploads never used in a generation are deleted after a day (`pixelforge:prune-uploads`); deleting an account
+   deletes its uploads. In the form, an uploaded image shows as a read-only link with a thumbnail.
+
+Locally the files go to the `public` disk (`REFERENCE_UPLOADS_DISK=public`); production uses `r2`.

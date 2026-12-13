@@ -135,3 +135,14 @@ function fakePricing(): void
         ),
     ]);
 }
+
+/**
+ * A verified user with credit (default $2).
+ */
+function userWithCredit(int $nanodollars = 2_000_000_000): User
+{
+    $user = User::factory()->create();
+    app(Ledger::class)->addCredit($user, $nanodollars, LedgerType::Purchase, 'Test');
+
+    return $user;
+}

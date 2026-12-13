@@ -2,7 +2,6 @@
 
 use App\Billing\Ledger;
 use App\Enums\GenerationStatus;
-use App\Enums\LedgerType;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Models\User;
@@ -15,14 +14,6 @@ beforeEach(function () {
     fakePricing();
     Queue::fake();
 });
-
-function userWithCredit(int $nanodollars = 2_000_000_000): User
-{
-    $user = User::factory()->create();
-    app(Ledger::class)->addCredit($user, $nanodollars, LedgerType::Purchase, 'Test');
-
-    return $user;
-}
 
 it('redirects guests to the login page', function () {
     $this->get('/generate')->assertRedirect('/login');
